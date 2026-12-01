@@ -3145,14 +3145,65 @@
         .cart-overlay.open { display: flex; }
         .cart-panel {
             background: #121821;
-            width: 420px;
+            width: 410px;
             max-width: 95vw;
             height:100%;
-            padding:28px 24px;
+            padding:24px 22px;
             display:flex;
             flex-direction:column;
             border-left:1px solid #1e2a3a;
-            animation: slideIn 0.3s ease;
+            box-shadow: -12px 0 40px rgba(0,0,0,0.55);
+            animation: slideIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .cart-added-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(74, 222, 128, 0.1);
+            border: 1px solid rgba(74, 222, 128, 0.35);
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            font-size: 12.5px;
+            color: #d1fae5;
+        }
+        .cart-added-banner img {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #0b0e14;
+            flex-shrink: 0;
+        }
+        .cart-item.just-added {
+            border-color: rgba(247, 216, 117, 0.75);
+            box-shadow: 0 0 0 1px rgba(247, 216, 117, 0.3);
+        }
+        .cart-footer-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .cart-secondary-btn {
+            background: #1a2538;
+            border: 1px solid #2a3a52;
+            color: #cbd5e1;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 10px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: 0.18s;
+            font-family: 'Inter', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .cart-secondary-btn:hover {
+            border-color: #f7d875;
+            color: #f7d875;
         }
         @keyframes slideIn {
             from { transform:translateX(60px); opacity:0; }
@@ -11919,6 +11970,18 @@ header,
                         <i class="fas fa-arrow-left"></i> Back
                     </button>
                 </div>
+                <div id="mpSubpageBanner" style="display:none; background:linear-gradient(135deg,#121a28,#0e1522); border:1px solid #1e2a3a; border-radius:16px; padding:16px 20px; margin-bottom:18px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div id="mpSubpageIconBox" style="width:44px; height:44px; border-radius:12px; background:rgba(247,216,117,0.12); border:1px solid rgba(247,216,117,0.3); display:flex; align-items:center; justify-content:center; color:#f7d875; font-size:19px;">
+                            <i class="fas fa-gamepad"></i>
+                        </div>
+                        <div>
+                            <div id="mpSubpageTitle" style="font-size:20px; font-weight:800; color:#f8fafc;">Category</div>
+                            <div id="mpSubpageSubtitle" style="font-size:12.5px; color:#8aa1c0;">Browse verified packages &amp; instant top-ups</div>
+                        </div>
+                    </div>
+                    <div id="mpGenreQuickPills" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
+                </div>
 
                 <!-- ===== REFRESH-PROOF PENDING RECEIPT / PAYMENT HISTORY BANNER ===== -->
                 <div id="pendingReceiptHistoryBanner" class="pending-receipt-banner" style="display:none;">
@@ -15153,13 +15216,18 @@ header,
 
     <!-- ===== CART SIDEBAR ===== -->
     <div class="cart-overlay" id="cartOverlay">
-        <div class="cart-panel">
-            <div class="cart-header"><h2><i class="fas fa-shopping-cart"></i> Your Cart</h2><button class="cart-close" id="cartClose"><i class="fas fa-times"></i></button></div>
+        <div class="cart-panel" role="dialog" aria-modal="true" aria-label="Shopping Cart">
+            <div class="cart-header"><h2><i class="fas fa-shopping-cart"></i> Your Cart <span id="cartDrawerCountChip" style="font-size:13px;font-weight:700;color:#8aa1c0;">(0)</span></h2><button class="cart-close" id="cartClose" aria-label="Close Cart"><i class="fas fa-times"></i></button></div>
+            <div id="cartAddedBanner" class="cart-added-banner" style="display:none;"></div>
             <div class="cart-items" id="cartItems"></div>
             <div id="cartRewardsPreview" class="cart-rewards-preview" style="display:none;"></div>
             <div class="cart-footer">
-                <div class="total"><span>Total</span><span class="amount" id="cartTotal">RM 0.00</span></div>
-                <button class="checkout-btn" id="checkoutBtn">Checkout</button>
+                <div class="total"><span>Subtotal</span><span class="amount" id="cartTotal">RM 0.00</span></div>
+                <button class="checkout-btn" id="checkoutBtn"><i class="fas fa-lock" style="font-size:14px;margin-right:6px;"></i>Proceed to Checkout</button>
+                <div class="cart-footer-actions">
+                    <button type="button" class="cart-secondary-btn" id="cartContinueBtn"><i class="fas fa-arrow-left"></i> Continue Shopping</button>
+                    <button type="button" class="cart-secondary-btn" id="cartViewFullBtn"><i class="fas fa-shopping-bag"></i> View Cart</button>
+                </div>
             </div>
         </div>
     </div>
@@ -15263,6 +15331,10 @@ header,
                 <div class="receipt-preview" id="receiptPreview">
                     <img id="receiptPreviewImg" src="" alt="Receipt preview" />
                     <span class="preview-name" id="receiptPreviewName"></span>
+                </div>
+                <div id="receiptUploadStatusBox" style="display:none; align-items:center; gap:8px; background:#0b0e14; border:1px solid #1e2a3a; border-radius:10px; padding:9px 12px; font-size:12.5px; color:#8aa1c0; margin-top:8px;">
+                    <i class="fas fa-spinner fa-spin" id="receiptUploadStatusIcon" style="color:#f7d875;"></i>
+                    <span id="receiptUploadStatusText">Preparing image...</span>
                 </div>
                 <div class="receipt-actions" id="receiptActions">
                     <button type="button" class="btn-upload" id="receiptUploadBtn" disabled>
@@ -16556,6 +16628,77 @@ window.NexAsyncBtn = (function() {
                 });
             }
 
+            function registerPendingOrderFast(orderObj) {
+                if (!orderObj || !orderObj.order_id || !window.NexSbChat || typeof window.NexSbChat.sbRpc !== 'function') {
+                    return Promise.resolve({ ok: false });
+                }
+                return window.NexSbChat.sbRpc('nex4up_s6_register_pending_order', {
+                    p_order: orderObj
+                }).then(function(r) {
+                    if (r && r.ok && r.orderId) {
+                        if (r.chatToken && orderObj.customer_email) {
+                            window.NexSbChat.saveCachedToken(orderObj.customer_email, r.chatToken);
+                            window.NexSbChat.connectRealtime(orderObj.customer_email, r.chatToken);
+                        }
+                        return r;
+                    }
+                    return { ok: false, error: (r && r.error) || 'register_failed' };
+                }).catch(function() {
+                    return { ok: false };
+                });
+            }
+
+            function validateOrderForReceiptFast(orderId, emailOpt) {
+                var cleanOid = String(orderId || '').trim().toUpperCase();
+                var cleanEmail = window.NexSbChat ? window.NexSbChat.cleanEmail(emailOpt || '') : String(emailOpt || '').trim().toLowerCase();
+                if (!cleanOid) return Promise.resolve({ ok: false, found: false });
+                return window.NexSbChat.sbRpc('nex4up_s6_validate_order_for_receipt', {
+                    p_order_id: cleanOid,
+                    p_email: cleanEmail
+                }).then(function(r) {
+                    if (r && typeof r.ok === 'boolean') {
+                        return r;
+                    }
+                    return trackOrderByIdFast(cleanOid);
+                }).catch(function() {
+                    return trackOrderByIdFast(cleanOid);
+                });
+            }
+
+            function submitPaymentReceiptFast(orderId, emailOpt, receiptNumberOpt, dataUrl, paymentMethodOpt) {
+                var cleanOid = String(orderId || '').trim().toUpperCase();
+                var cleanEmail = window.NexSbChat ? window.NexSbChat.cleanEmail(emailOpt || '') : String(emailOpt || '').trim().toLowerCase();
+                if (!cleanOid || !dataUrl) return Promise.resolve({ ok: false, error: 'missing_args' });
+                return window.NexSbChat.sbRpc('nex4up_s6_submit_payment_receipt', {
+                    p_order_id: cleanOid,
+                    p_email: cleanEmail,
+                    p_receipt_number: String(receiptNumberOpt || '').trim(),
+                    p_temp_data_url: String(dataUrl || ''),
+                    p_payment_method: String(paymentMethodOpt || '').trim()
+                }).then(function(r) {
+                    if (r && r.ok && r.success) {
+                        return r;
+                    }
+                    return r || { ok: false };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
+            function confirmSociaBuzzFast(orderId, emailOpt) {
+                var cleanOid = String(orderId || '').trim().toUpperCase();
+                var cleanEmail = window.NexSbChat ? window.NexSbChat.cleanEmail(emailOpt || '') : String(emailOpt || '').trim().toLowerCase();
+                if (!cleanOid) return Promise.resolve({ ok: false, error: 'missing_order_id' });
+                return window.NexSbChat.sbRpc('nex4up_s6_confirm_sociabuzz_fast', {
+                    p_order_id: cleanOid,
+                    p_email: cleanEmail
+                }).then(function(r) {
+                    return r || { ok: false };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
             function callRegisteredRpcWithRetry(rpcName, buildParams) {
                 var em = (typeof customer !== 'undefined' && customer && customer.email) ? window.NexSbChat.cleanEmail(customer.email) : '';
                 if (!em || !customer.sessionToken) return Promise.resolve({ ok: false, error: 'no_session' });
@@ -16694,6 +16837,10 @@ window.NexAsyncBtn = (function() {
                 fetchStorefrontCache: fetchStorefrontCache,
                 ensureStage2Seeded: ensureStage2Seeded,
                 trackOrderByIdFast: trackOrderByIdFast,
+                registerPendingOrderFast: registerPendingOrderFast,
+                validateOrderForReceiptFast: validateOrderForReceiptFast,
+                submitPaymentReceiptFast: submitPaymentReceiptFast,
+                confirmSociaBuzzFast: confirmSociaBuzzFast,
                 fetchMyOrdersFast: fetchMyOrdersFast,
                 fetchNotificationsFast: fetchNotificationsFast,
                 markNotificationsReadFast: markNotificationsReadFast,
@@ -17257,6 +17404,81 @@ window.NexAsyncBtn = (function() {
             var _maxDashAgeMs = 10 * 60 * 1000;
             var _adminTabMemCache = {};
             var _adminTabMemTtlMs = 90 * 1000;
+            var _orderMutationLocks = {};
+            var _MUTATION_LOCK_TTL_MS = 45 * 1000;
+
+            function _orderStatusRank(o) {
+                if (!o || typeof o !== 'object') return 0;
+                var pay = String(o['Payment Status'] || o.payment_status || '').trim().toLowerCase();
+                var ful = String(o['Fulfilment Status'] || o.fulfilment_status || '').trim().toLowerCase();
+                var hasRec = !!(String(o['Receipt Number'] || '').trim() || String(o['Receipt URL'] || '').trim() || o.has_receipt === true);
+                if (pay === 'cancelled' || pay === 'refunded') return 100;
+                if (ful === 'delivered' || ful === 'completed') return 60;
+                if (ful === 'shipped') return 50;
+                if (pay === 'paid') return 40;
+                if (pay === 'awaiting verification' || hasRec) return 30;
+                if (pay === 'pending') return 20;
+                return 10;
+            }
+
+            function recordOrderMutation(orderId, patch, confirmed) {
+                var oid = String(orderId || '').trim().toUpperCase();
+                if (!oid) return;
+                _orderMutationLocks[oid] = {
+                    patch: Object.assign({}, patch || {}),
+                    ts: Date.now(),
+                    confirmed: !!confirmed
+                };
+            }
+
+            function clearOrderMutation(orderId) {
+                var oid = String(orderId || '').trim().toUpperCase();
+                if (oid) delete _orderMutationLocks[oid];
+            }
+
+            function mergeWithMutationLocks(ordersArr) {
+                if (!Array.isArray(ordersArr)) return ordersArr;
+                var now = Date.now();
+                return ordersArr.map(function(row) {
+                    if (!row || typeof row !== 'object') return row;
+                    var oid = String(row['Order ID'] || '').trim().toUpperCase();
+                    var lock = oid ? _orderMutationLocks[oid] : null;
+                    if (!lock) return row;
+                    if (now - lock.ts > _MUTATION_LOCK_TTL_MS) {
+                        delete _orderMutationLocks[oid];
+                        return row;
+                    }
+                    var rowTs = parseInt(row._sbConfirmedAt, 10) || 0;
+                    if (rowTs > lock.ts) {
+                        return row;
+                    }
+                    var lockObj = Object.assign({}, lock.patch);
+                    if (_orderStatusRank(row) >= _orderStatusRank(lockObj) && String(row['Payment Status'] || '').toLowerCase() === String(lockObj['Payment Status'] || '').toLowerCase()) {
+                        return row;
+                    }
+                    return Object.assign({}, row, lockObj);
+                });
+            }
+
+            function updateOrderStatusFast(orderId, opts) {
+                if (!isReady()) return Promise.resolve({ ok: false, error: 'no_admin_token' });
+                var o = opts || {};
+                return callAdminRpc('nex4up_s6_admin_update_order_status', {
+                    p_order_id: String(orderId || '').trim(),
+                    p_payment_status: o.paymentStatus !== undefined ? o.paymentStatus : null,
+                    p_fulfilment_status: o.fulfilmentStatus !== undefined ? o.fulfilmentStatus : null,
+                    p_rejection_reason: o.rejectionReason !== undefined ? o.rejectionReason : null,
+                    p_tracking_number: o.trackingNumber !== undefined ? o.trackingNumber : null,
+                    p_tracking_url: o.trackingUrl !== undefined ? o.trackingUrl : null
+                }).then(function(res) {
+                    if (res && res.ok && res.orderPayload) {
+                        recordOrderMutation(orderId, res.orderPayload, true);
+                    }
+                    return res || { ok: false };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
 
             function cleanEmail(em) {
                 return String(em || '').trim().toLowerCase();
@@ -17386,7 +17608,7 @@ window.NexAsyncBtn = (function() {
 
             function handleLiveOrderUpdated(payload) {
                 if (!payload || typeof payload !== 'object' || !payload.order_payload) return;
-                var op = payload.order_payload;
+                var op = mergeWithMutationLocks([payload.order_payload])[0] || payload.order_payload;
                 var oid = String(op['Order ID'] || payload.order_id || '').trim();
                 if (!oid) return;
 
@@ -17409,7 +17631,7 @@ window.NexAsyncBtn = (function() {
                     }
                 }
                 if (typeof showToast === 'function') {
-                    var st = String(payload.fulfilment_status || payload.payment_status || 'Updated');
+                    var st = String(op['Fulfilment Status'] || op['Payment Status'] || payload.fulfilment_status || payload.payment_status || 'Updated');
                     showToast('🛎️ Live Order ' + oid + ': ' + st);
                 }
             }
@@ -17446,9 +17668,10 @@ window.NexAsyncBtn = (function() {
                     ch.on('broadcast', { event: 'admin_orders_refresh' }, function() {
                         fetchOrdersFast().then(function(res) {
                             if (res && res.ok && Array.isArray(res.orders)) {
-                                window._adminAllOrdersCache = res.orders;
-                                if (typeof window.renderAdminOrdersTable === 'function') window.renderAdminOrdersTable(res.orders);
-                                if (typeof window.applyOrdersToApprovalQueue === 'function') window.applyOrdersToApprovalQueue(res.orders);
+                                var safeOrders = mergeWithMutationLocks(res.orders);
+                                window._adminAllOrdersCache = safeOrders;
+                                if (typeof window.renderAdminOrdersTable === 'function') window.renderAdminOrdersTable(safeOrders);
+                                if (typeof window.applyOrdersToApprovalQueue === 'function') window.applyOrdersToApprovalQueue(safeOrders);
                             }
                         });
                     });
@@ -17732,6 +17955,10 @@ window.NexAsyncBtn = (function() {
                 fetchUnreadCountFast: fetchUnreadCountFast,
                 sendAdminReplyFast: sendAdminReplyFast,
                 applyOptimisticOrderUpdate: applyOptimisticOrderUpdate,
+                recordOrderMutation: recordOrderMutation,
+                clearOrderMutation: clearOrderMutation,
+                mergeWithMutationLocks: mergeWithMutationLocks,
+                updateOrderStatusFast: updateOrderStatusFast,
                 handleLiveChatMessage: handleLiveChatMessage,
                 handleLiveOrderUpdated: handleLiveOrderUpdated,
                 handleLiveDashboardUpdated: handleLiveDashboardUpdated,
@@ -19229,6 +19456,13 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
             html += '<span class="page-info">' + start + '-' + end + ' of ' + totalItems + '</span>';
             paginationContainer.innerHTML = html;
 
+            function _scrollToProductsPageTop() {
+                var pSec = document.getElementById('mpProductsSection');
+                if (pSec && typeof pSec.scrollIntoView === 'function') {
+                    pSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+
             var pageBtns = paginationContainer.querySelectorAll('.page-btn:not(#prevPage):not(#nextPage)');
             for (var p = 0; p < pageBtns.length; p++) {
                 pageBtns[p].addEventListener('click', function() {
@@ -19236,6 +19470,7 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                     if (page !== currentPage) {
                         currentPage = page;
                         renderPaginatedGrid();
+                        _scrollToProductsPageTop();
                     }
                 });
             }
@@ -19244,12 +19479,12 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
             var nextBtn = document.getElementById('nextPage');
             if (prevBtn) {
                 prevBtn.addEventListener('click', function() {
-                    if (currentPage > 1) { currentPage--; renderPaginatedGrid(); }
+                    if (currentPage > 1) { currentPage--; renderPaginatedGrid(); _scrollToProductsPageTop(); }
                 });
             }
             if (nextBtn) {
                 nextBtn.addEventListener('click', function() {
-                    if (currentPage < totalPages) { currentPage++; renderPaginatedGrid(); }
+                    if (currentPage < totalPages) { currentPage++; renderPaginatedGrid(); _scrollToProductsPageTop(); }
                 });
             }
         }
@@ -19314,11 +19549,71 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
         // ================================================================
         // 7. CART
         // ================================================================
-        function addToCart(game, qty, variant) {
-            variant = variant || null;
-            var variantKey = variant ? variant.key : '';
+        var CART_STORAGE_KEY = 'nex4up_cart_v1';
+        var _lastAddedCartKey = '';
+        var _lastAddClickKey = '';
+        var _lastAddClickTs = 0;
+        var _cartAddedBannerTimer = null;
 
-            // ✅ NEW: use variant price if set
+        function saveCartToStorage() {
+            try {
+                if (typeof localStorage === 'undefined') return;
+                localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart || []));
+            } catch (e) {}
+        }
+        window.saveCartToStorage = saveCartToStorage;
+
+        function loadCartFromStorage() {
+            try {
+                if (typeof localStorage === 'undefined') return;
+                var raw = localStorage.getItem(CART_STORAGE_KEY);
+                if (!raw) return;
+                var parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return;
+                var clean = [];
+                for (var i = 0; i < parsed.length; i++) {
+                    var it = parsed[i];
+                    if (!it || typeof it !== 'object') continue;
+                    var idNum = parseInt(it.id, 10);
+                    var qtyNum = parseInt(it.quantity, 10);
+                    var priceNum = Number(it.price);
+                    if (!idNum || idNum <= 0 || !it.title || isNaN(priceNum) || priceNum < 0 || !qtyNum || qtyNum <= 0) continue;
+                    clean.push({
+                        id: idNum,
+                        title: String(it.title),
+                        price: priceNum,
+                        discount: parseFloat(it.discount) || 0,
+                        quantity: qtyNum,
+                        image: it.image ? String(it.image) : '',
+                        variantKey: it.variantKey ? String(it.variantKey) : '',
+                        variantLabel: it.variantLabel ? String(it.variantLabel) : '',
+                        variantOptions: (it.variantOptions && typeof it.variantOptions === 'object') ? it.variantOptions : null,
+                        maxStock: (typeof it.maxStock === 'number' && it.maxStock > 0) ? it.maxStock : undefined
+                    });
+                }
+                cart = clean;
+            } catch (e) {}
+        }
+        window.loadCartFromStorage = loadCartFromStorage;
+
+        function addToCart(game, qty, variant) {
+            if (!game || !isProductOnline(game)) {
+                showToast('This product is currently unavailable.');
+                return;
+            }
+            variant = variant || null;
+            qty = parseInt(qty, 10) || 1;
+            if (qty <= 0) return;
+            var variantKey = variant ? (variant.key || '') : '';
+            var itemDedupeKey = String(game.id) + '::' + variantKey;
+            var nowTs = Date.now();
+            if (_lastAddClickKey === itemDedupeKey && (nowTs - _lastAddClickTs) < 220) {
+                return;
+            }
+            _lastAddClickKey = itemDedupeKey;
+            _lastAddClickTs = nowTs;
+
+            // Use variant price if set
             var effectivePrice = game.price;
             if (variant && variant.price && parseFloat(variant.price) > 0) {
                 effectivePrice = parseFloat(variant.price);
@@ -19337,6 +19632,11 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                 ? (variant.stock || 0)
                 : (parseRobuxAmountTitle(game.title) > 0 ? 999999 : (game.quantity || 0));
 
+            if (maxStock <= 0) {
+                showToast('Sorry, ' + game.title + ' is currently out of stock.');
+                return;
+            }
+
             if (existing) {
                 var newQty = existing.quantity + qty;
                 if (newQty > maxStock) {
@@ -19344,23 +19644,43 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                     return;
                 }
                 existing.quantity = newQty;
+                existing.maxStock = maxStock;
             } else {
+                if (qty > maxStock) {
+                    showToast('Cannot add more than ' + maxStock + ' of ' + game.title + '.');
+                    return;
+                }
                 cart.push({
                     id: game.id,
                     title: game.title,
-                    price: effectivePrice,          // ✅ uses variant price
+                    price: effectivePrice,
                     discount: game.discount,
                     quantity: qty,
                     image: (variant && variant.image) ? variant.image : game.image,
                     variantKey: variantKey,
                     variantLabel: variant ? variant.label : '',
-                    variantOptions: variant ? variant.options : null
+                    variantOptions: variant ? variant.options : null,
+                    maxStock: maxStock
                 });
             }
+            _lastAddedCartKey = itemDedupeKey;
+            saveCartToStorage();
             renderCart();
             renderPaginatedGrid();
             var addLabel = variant ? (game.title + ' [' + variant.label + ']') : game.title;
             showToast(qty + ' × ' + addLabel + ' added to cart!');
+            if (window._suppressCartDrawerOnce) {
+                window._suppressCartDrawerOnce = false;
+            } else if (typeof openCartDrawer === 'function') {
+                openCartDrawer({
+                    id: game.id,
+                    title: addLabel,
+                    qty: qty,
+                    price: effectivePrice,
+                    image: (variant && variant.image) ? variant.image : game.image,
+                    variantKey: variantKey
+                });
+            }
         }
 
         function removeFromCart(id, variantKey) {
@@ -19370,6 +19690,7 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                     break;
                 }
             }
+            saveCartToStorage();
             renderCart();
             renderPaginatedGrid();
         }
@@ -19387,6 +19708,7 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
             var nextQty = (parseInt(item.quantity, 10) || 1) + (parseInt(delta, 10) || 0);
             if (nextQty <= 0) {
                 cart.splice(idx, 1);
+                saveCartToStorage();
                 renderCart();
                 renderPaginatedGrid();
                 return;
@@ -19409,6 +19731,7 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                 return;
             }
             item.quantity = nextQty;
+            saveCartToStorage();
             renderCart();
             renderPaginatedGrid();
         }
@@ -19418,11 +19741,15 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
             var count = 0;
             for (var i = 0; i < cart.length; i++) count += cart[i].quantity;
             var rewardsPreviewEl = document.getElementById('cartRewardsPreview');
+            var countChip = document.getElementById('cartDrawerCountChip');
             cartCount.textContent = count;
+            if (countChip) countChip.textContent = '(' + count + ')';
             if (cart.length === 0) {
                 cartItemsEl.innerHTML = '<div class="empty"><i class="fas fa-shopping-bag"></i>Your cart is empty.</div>';
                 cartTotal.textContent = CURRENCY + ' 0.00';
                 if (rewardsPreviewEl) rewardsPreviewEl.style.display = 'none';
+                var addedBannerEl = document.getElementById('cartAddedBanner');
+                if (addedBannerEl) addedBannerEl.style.display = 'none';
                 document.getElementById('checkoutBtn').disabled = true;
                 if (typeof update_mascot_smart_bubble === 'function') update_mascot_smart_bubble();
                 return;
@@ -19436,12 +19763,13 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                 total += subtotal;
                 var vKey = item.variantKey || '';
                 var safeVKey = vKey.replace(/"/g, '&quot;');
-                html += '<div class="cart-item">';
-                html += '<img src="' + optimizeDriveImg(item.image || PLACEHOLDER_IMG, 400) + '" alt="' + item.title + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=PLACEHOLDER_IMG;" />';
+                var isJustAdded = (_lastAddedCartKey && (String(item.id) + '::' + vKey) === _lastAddedCartKey);
+                html += '<div class="cart-item' + (isJustAdded ? ' just-added' : '') + '">';
+                html += '<img src="' + optimizeDriveImg(item.image || PLACEHOLDER_IMG, 400) + '" alt="' + escapeHtml(item.title) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=PLACEHOLDER_IMG;" />';
                 html += '<div class="info">';
-                html += '<h4>' + item.title + '</h4>';
+                html += '<h4>' + escapeHtml(item.title) + '</h4>';
                 if (item.variantLabel) {
-                    html += '<span class="variant-label-cart"><i class="fas fa-tag"></i> ' + item.variantLabel + '</span>';
+                    html += '<span class="variant-label-cart"><i class="fas fa-tag"></i> ' + escapeHtml(item.variantLabel) + '</span>';
                 }
                 html += '<div class="qty-price">' + CURRENCY + ' ' + price.toFixed(2) + ' × ' + item.quantity + ' <span>= ' + CURRENCY + ' ' + subtotal.toFixed(2) + '</span></div>';
                 html += '<div class="qty-stepper">' +
@@ -19545,14 +19873,62 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
         // ================================================================
         // 9. CART OVERLAY
         // ================================================================
+        function openCartDrawer(addedInfo) {
+            renderCart();
+            var bannerEl = document.getElementById('cartAddedBanner');
+            if (bannerEl) {
+                if (addedInfo && addedInfo.title) {
+                    var qtyVal = parseInt(addedInfo.qty, 10) || 1;
+                    bannerEl.innerHTML = '<i class="fas fa-check-circle"></i>' +
+                        '<div><strong>Added to your cart!</strong>' +
+                        '<div style="font-size:12px;color:#cde4d4;">' + qtyVal + ' × ' + escapeHtml(addedInfo.title) + '</div></div>';
+                    bannerEl.style.display = 'flex';
+                    if (_cartAddedBannerTimer) clearTimeout(_cartAddedBannerTimer);
+                    _cartAddedBannerTimer = setTimeout(function() {
+                        var b = document.getElementById('cartAddedBanner');
+                        if (b) b.style.display = 'none';
+                    }, 4500);
+                } else {
+                    bannerEl.style.display = 'none';
+                }
+            }
+            if (cartOverlay) cartOverlay.classList.add('open');
+        }
+        window.openCartDrawer = openCartDrawer;
 
-        // ================================================================
-        // 9. CART OVERLAY
-        // ================================================================
-        cartToggle.addEventListener('click', function() { cartOverlay.classList.add('open');
-            renderCart(); });
-        cartClose.addEventListener('click', function() { cartOverlay.classList.remove('open'); });
-        cartOverlay.addEventListener('click', function(e) { if (e.target === cartOverlay) cartOverlay.classList.remove('open'); });
+        function closeCartDrawer() {
+            if (cartOverlay) cartOverlay.classList.remove('open');
+        }
+        window.closeCartDrawer = closeCartDrawer;
+
+        if (cartToggle) cartToggle.addEventListener('click', function() { openCartDrawer(null); });
+        if (cartClose) cartClose.addEventListener('click', function() { closeCartDrawer(); });
+        if (cartOverlay) {
+            cartOverlay.addEventListener('click', function(e) {
+                if (e.target === cartOverlay) closeCartDrawer();
+            });
+        }
+        var cartContinueBtnEl = document.getElementById('cartContinueBtn');
+        if (cartContinueBtnEl) {
+            cartContinueBtnEl.addEventListener('click', function() {
+                closeCartDrawer();
+            });
+        }
+        var cartViewFullBtnEl = document.getElementById('cartViewFullBtn');
+        if (cartViewFullBtnEl) {
+            cartViewFullBtnEl.addEventListener('click', function() {
+                if (cartItemsEl) cartItemsEl.scrollTop = 0;
+                var chk = document.getElementById('checkoutBtn');
+                if (chk && !chk.disabled && typeof chk.focus === 'function') chk.focus();
+            });
+        }
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && cartOverlay && cartOverlay.classList.contains('open')) {
+                closeCartDrawer();
+            }
+        });
+        loadCartFromStorage();
+        renderCart();
 
 // ============================================================
 // FIRST PURCHASE DISCOUNT - ELIGIBLE PRODUCT SUBTOTAL
@@ -19963,6 +20339,7 @@ checkoutBtn.addEventListener('click', function() {
         }
         if (offlineRemovedCount > 0) {
             cart = keptCart;
+            if (typeof saveCartToStorage === 'function') saveCartToStorage();
             renderCart();
             showToast('⚠️ Offline product(s) were removed from your cart.');
             if (cart.length === 0) return;
@@ -20852,12 +21229,25 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
 
             var robuxRequiredNow = getCartRobuxRequired();
 
+            function _generateClientOrderId() {
+                var kl = new Date(Date.now() + (8 * 60 * 60 * 1000));
+                var y = kl.getUTCFullYear();
+                var m = String(kl.getUTCMonth() + 1).padStart(2, '0');
+                var d = String(kl.getUTCDate()).padStart(2, '0');
+                var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                var rnd = '';
+                for (var ci = 0; ci < 5; ci++) rnd += chars.charAt(Math.floor(Math.random() * chars.length));
+                return 'ORD-' + y + m + d + '-C' + rnd;
+            }
+
             function doPlaceOrder(backorderAccepted) {
                 var paidAmount = finalTotal;
                 var paidMethod = selectedPaymentMethod;
                 var itemsSnapshot = items.slice();
                 var promoSnapshot = appliedPromo;
                 var robuxUsedSnapshot = robuxRequiredNow;
+                var clientOrderId = _generateClientOrderId();
+                var gasCustomerData = Object.assign({}, customerData, { clientOrderId: clientOrderId });
                 var itemsSummary = itemsSnapshot.map(function(it) {
                     return it.title + (it.variantLabel ? ' (' + it.variantLabel + ')' : '') + ' × ' + it.quantity;
                 }).join(', ');
@@ -20880,15 +21270,56 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 window._pendingOrderPromise = new Promise(function(resolve) {
                     _resolvePendingOrder = resolve;
                 });
+                var _resolveGasOrder;
+                window._gasPlaceOrderPromise = new Promise(function(resolve) {
+                    _resolveGasOrder = resolve;
+                });
 
                 checkoutOverlay.classList.remove('open');
                 submitBtn.disabled = false;
                 submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
                 openQRModal('PENDING', paidMethod, paidAmount);
 
+                var pendingResolved = false;
+                if (window.NexSbStage2 && typeof window.NexSbStage2.registerPendingOrderFast === 'function') {
+                    window.NexSbStage2.registerPendingOrderFast({
+                        order_id: clientOrderId,
+                        customer_email: customerData.email || '',
+                        customer_name: customerData.name || '',
+                        phone: customerData.phone || '',
+                        payment_method: getMethodLabel(paidMethod),
+                        method_key: paidMethod || 'mae',
+                        items_summary: itemsSummary,
+                        total_rm: paidAmount
+                    }).then(function(sbReg) {
+                        if (sbReg && sbReg.ok && !pendingResolved) {
+                            pendingResolved = true;
+                            window._pendingOrderCreation = false;
+                            if (currentQROrderId === 'PENDING') {
+                                currentQROrderId = clientOrderId;
+                                var idEl = document.getElementById('qrOrderId');
+                                if (idEl) idEl.textContent = clientOrderId;
+                                if (currentQRMethodKey === 'sociabuzz' && document.getElementById('qrOverlay').classList.contains('open')) {
+                                    loadQRForMethod('sociabuzz');
+                                }
+                            }
+                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(clientOrderId);
+                            savePendingPaymentSession({
+                                orderId: clientOrderId,
+                                method: paidMethod,
+                                amount: paidAmount,
+                                items: itemsSummary,
+                                email: customerData.email || '',
+                                createdAt: Date.now()
+                            });
+                        }
+                    });
+                }
+
                 google.script.run
                     .withSuccessHandler(function(orderId) {
                         window._pendingOrderCreation = false;
+                        if (typeof _resolveGasOrder === 'function') _resolveGasOrder(orderId);
                         if (currentQROrderId === 'PENDING') {
                             currentQROrderId = orderId;
                             var idEl = document.getElementById('qrOrderId');
@@ -20898,7 +21329,10 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                             }
                         }
                         var uploadInFlight = !!window._receiptUploadWaitingOrActive;
-                        if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(orderId);
+                        if (!pendingResolved) {
+                            pendingResolved = true;
+                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(orderId);
+                        }
                         if (!uploadInFlight) {
                             showToast('✅ Order confirmed! Order ID: ' + orderId);
                         }
@@ -20918,6 +21352,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                         }
                         cart = [];
                         appliedPromo = null;
+                        if (typeof saveCartToStorage === 'function') saveCartToStorage();
                         renderCart();
                         loadGames();
                         checkoutForm.reset();
@@ -20943,15 +21378,19 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                     })
                     .withFailureHandler(function(err) {
                         window._pendingOrderCreation = false;
-                        window._receiptUploadWaitingOrActive = false;
+                        if (typeof _resolveGasOrder === 'function') _resolveGasOrder(null);
+                        if (!window._receiptUploadWaitingOrActive && !pendingResolved) {
+                            window._receiptUploadWaitingOrActive = false;
+                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(null);
+                            if (currentQROrderId === 'PENDING') {
+                                window._qrAllowLater = true;
+                                closeQRModal();
+                            }
+                        }
                         if (window._sbRobuxStock && robuxUsedSnapshot > 0) {
                             window._sbRobuxStock.available += robuxUsedSnapshot;
                         }
-                        if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(null);
-                        if (currentQROrderId === 'PENDING') {
-                            window._qrAllowLater = true;
-                            closeQRModal();
-                        }
+                        if (window._receiptUploadSuccessDone) return;
                         appliedPromo = promoSnapshot;
                         checkoutOverlay.classList.add('open');
                         var errMsg = (err && err.message) ? err.message : 'Error placing order. Please try again.';
@@ -20971,7 +21410,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
                     })
-                    .placeOrder(customerData, items, total2, promoData, gameIds, paidMethod, pointsToRedeem, shippingData, hasPhysicalItem, agentCodeFromUrl || '', backorderAccepted, submittedRequirements);
+                    .placeOrder(gasCustomerData, items, total2, promoData, gameIds, paidMethod, pointsToRedeem, shippingData, hasPhysicalItem, agentCodeFromUrl || '', backorderAccepted, submittedRequirements);
             }
 
             if (robuxRequiredNow > 0) {
@@ -21185,38 +21624,64 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 showToast('Please enter your Order ID (e.g. ORD-20261118-1234).');
                 return;
             }
-            if (typeof google === 'undefined' || !google.script || !google.script.run) return;
             var origHtml = triggerBtn ? triggerBtn.innerHTML : '';
             if (triggerBtn) {
                 triggerBtn.disabled = true;
-                triggerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking...';
+                triggerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking order...';
             }
-            google.script.run
-                .withSuccessHandler(function(res) {
+            var custEmail = (customer && customer.email) ? customer.email : '';
+
+            function handleLookupResult(res) {
+                if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+                if (!res || !res.success) {
+                    showToast((res && res.message) || 'Order ID not found.');
+                    return;
+                }
+                if (res.status === 'Paid' || res.status === 'Shipped' || res.status === 'Cancelled') {
+                    remove_pending_payment_session(res.orderId);
+                    showToast('Order ' + res.orderId + ' is already "' + res.status + '".');
+                    return;
+                }
+                savePendingPaymentSession({
+                    orderId: res.orderId,
+                    method: res.methodKey || 'mae',
+                    amount: res.amount || 0,
+                    items: res.items || '',
+                    createdAt: Date.now()
+                });
+                openQRModal(res.orderId, res.methodKey || 'mae', res.amount || 0, true);
+            }
+
+            function lookupViaGasFallback() {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
                     if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
-                    if (!res || !res.success) {
-                        showToast((res && res.message) || 'Order ID not found.');
+                    return;
+                }
+                google.script.run
+                    .withSuccessHandler(handleLookupResult)
+                    .withFailureHandler(function(err) {
+                        if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+                        showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'getOrderForReceiptUpload') : 'Could not look up that order right now.');
+                    })
+                    .getOrderForReceiptUpload(oid, custEmail);
+            }
+
+            if (window.NexSbStage2 && typeof window.NexSbStage2.validateOrderForReceiptFast === 'function') {
+                window.NexSbStage2.validateOrderForReceiptFast(oid, custEmail).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.found) {
+                        handleLookupResult(sbRes);
                         return;
                     }
-                    if (res.status === 'Paid' || res.status === 'Shipped' || res.status === 'Cancelled') {
-                        remove_pending_payment_session(res.orderId);
-                        showToast('Order ' + res.orderId + ' is already "' + res.status + '".');
+                    if (sbRes && sbRes.ok && sbRes.found === false && sbRes.message && sbRes.message.indexOf('does not match') !== -1) {
+                        handleLookupResult(sbRes);
                         return;
                     }
-                    savePendingPaymentSession({
-                        orderId: res.orderId,
-                        method: res.methodKey || 'mae',
-                        amount: res.amount || 0,
-                        items: res.items || '',
-                        createdAt: Date.now()
-                    });
-                    openQRModal(res.orderId, res.methodKey || 'mae', res.amount || 0, true);
-                })
-                .withFailureHandler(function(err) {
-                    if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
-                    showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'getOrderForReceiptUpload') : 'Could not look up that order right now.');
-                })
-                .getOrderForReceiptUpload(oid, (customer && customer.email) ? customer.email : '');
+                    lookupViaGasFallback();
+                });
+                return;
+            }
+
+            lookupViaGasFallback();
         }
 
         function openQRModal(orderId, method, amount, allowLater) {
@@ -21260,6 +21725,9 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             var uploadBtn = document.getElementById('receiptUploadBtn');
             var fileInput = document.getElementById('receiptFileInput');
 
+            if (typeof _setReceiptUploadStage === 'function') _setReceiptUploadStage('hide', 'hide');
+            window._receiptSubmitLock = false;
+            window._receiptUploadSuccessDone = false;
             if (preview) preview.style.display = 'none';
             if (success) success.style.display = 'none';
             if (fileInput) fileInput.value = '';
@@ -21310,7 +21778,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 showToast('⏳ Receipt upload in progress — please wait a few seconds...');
                 return;
             }
-            if (currentQROrderId && !window._qrAllowLater) {
+            if (currentQROrderId && !window._qrAllowLater && !window._receiptUploadSuccessDone) {
                 if (currentQRMethodKey === 'sociabuzz' && !sociaBuzzPaymentConfirmed) {
                     showToast('⚠️ Please click "I Have Completed Payment on SociaBuzz" after paying.');
                     return;
@@ -21327,6 +21795,9 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             pendingReceiptFileName = '';
             sociaBuzzPaymentConfirmed = false;
             window._qrAllowLater = false;
+            window._receiptSubmitLock = false;
+            window._receiptUploadSuccessDone = false;
+            if (typeof _setReceiptUploadStage === 'function') _setReceiptUploadStage('hide', 'hide');
         }
 
         function loadQRForMethod(method) {
@@ -21472,21 +21943,56 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             }
         }
 
+        function _setReceiptUploadStage(text, state) {
+            var box = document.getElementById('receiptUploadStatusBox');
+            var iconEl = document.getElementById('receiptUploadStatusIcon');
+            var txtEl = document.getElementById('receiptUploadStatusText');
+            if (!box || !txtEl) return;
+            if (state === 'hide' || !text) {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = 'flex';
+            txtEl.textContent = text;
+            if (iconEl) {
+                if (state === 'success') {
+                    iconEl.className = 'fas fa-check-circle';
+                    iconEl.style.color = '#4caf50';
+                    box.style.borderColor = 'rgba(76,175,80,0.45)';
+                    txtEl.style.color = '#86efac';
+                } else if (state === 'error') {
+                    iconEl.className = 'fas fa-exclamation-circle';
+                    iconEl.style.color = '#ff6b6b';
+                    box.style.borderColor = 'rgba(255,107,107,0.45)';
+                    txtEl.style.color = '#fca5a5';
+                } else {
+                    iconEl.className = 'fas fa-spinner fa-spin';
+                    iconEl.style.color = '#f7d875';
+                    box.style.borderColor = '#1e2a3a';
+                    txtEl.style.color = '#cbd5e1';
+                }
+            }
+        }
+
         function confirmSociaBuzzPaymentClient() {
-            if (!currentQROrderId) return;
+            if (!currentQROrderId || window._receiptSubmitLock) return;
             var btn = document.getElementById('sociaBuzzConfirmBtn');
             var originalHtml = btn ? btn.innerHTML : '';
             var saveLaterBtnEl = document.getElementById('qrSaveForLaterBtn');
             window._receiptUploadWaitingOrActive = true;
+            window._receiptSubmitLock = true;
             if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'none';
             if (currentQROrderId === 'PENDING' && window._pendingOrderPromise) {
+                _setReceiptUploadStage('Checking order...', 'loading');
                 if (btn) {
                     btn.disabled = true;
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Confirming Order ID...';
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking order...';
                 }
                 window._pendingOrderPromise.then(function(resolvedId) {
+                    window._receiptSubmitLock = false;
                     if (!resolvedId) {
                         window._receiptUploadWaitingOrActive = false;
+                        _setReceiptUploadStage('Submission failed — Order ID could not be created.', 'error');
                         if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
                         if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
                         return;
@@ -21496,45 +22002,92 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 });
                 return;
             }
+            _setReceiptUploadStage('Saving payment information...', 'loading');
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Notifying Admin...';
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving payment information...';
             }
             var email = (customer && customer.email) ? customer.email : '';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    window._receiptUploadWaitingOrActive = false;
-                    if (result && result.success) {
-                        sociaBuzzPaymentConfirmed = true;
-                        remove_pending_payment_session(currentQROrderId);
-                        var sbzActions = document.getElementById('sociaBuzzConfirmActions');
-                        if (sbzActions) sbzActions.style.display = 'none';
-                        var saveLaterBtn = document.getElementById('qrSaveForLaterBtn');
-                        if (saveLaterBtn) saveLaterBtn.style.display = 'none';
-                        var resolvedRef = result.receiptNumber || ('SBZ-' + currentQROrderId);
-                        document.getElementById('receiptNumberDisplay').textContent = resolvedRef;
-                        document.getElementById('receiptSuccess').style.display = 'block';
-                        var doneBtn = document.getElementById('qrDoneBtn');
-                        if (doneBtn) doneBtn.style.display = 'flex';
-                        showToast('⚡ SociaBuzz payment submitted! Admin notified on Telegram.');
-                        _applyLocalPaymentSubmittedUpdate(currentQROrderId, resolvedRef, result.receiptUrl || ('SOCIABUZZ://confirmed/' + currentQROrderId));
+            function finalizeSbzUi(resolvedRef, resolvedUrl) {
+                window._receiptUploadWaitingOrActive = false;
+                window._receiptSubmitLock = false;
+                window._receiptUploadSuccessDone = true;
+                sociaBuzzPaymentConfirmed = true;
+                _setReceiptUploadStage('Submission successful', 'success');
+                remove_pending_payment_session(currentQROrderId);
+                var sbzActions = document.getElementById('sociaBuzzConfirmActions');
+                if (sbzActions) sbzActions.style.display = 'none';
+                var saveLaterBtn = document.getElementById('qrSaveForLaterBtn');
+                if (saveLaterBtn) saveLaterBtn.style.display = 'none';
+                document.getElementById('receiptNumberDisplay').textContent = resolvedRef;
+                document.getElementById('receiptSuccess').style.display = 'block';
+                var doneBtn = document.getElementById('qrDoneBtn');
+                if (doneBtn) doneBtn.style.display = 'flex';
+                showToast('⚡ SociaBuzz payment submitted! Admin notified on Telegram.');
+                _applyLocalPaymentSubmittedUpdate(currentQROrderId, resolvedRef, resolvedUrl);
+                if (isAdmin) { loadOrders(); loadAdvancedDashboard(); loadPendingOrders(); }
+                if (customer) loadMyOrders();
+            }
 
-                        if (isAdmin) { loadOrders(); loadAdvancedDashboard(); loadPendingOrders(); }
-                        if (customer) loadMyOrders();
-                    } else {
+            function confirmSbzViaGas(backgroundOnly) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                    if (!backgroundOnly) {
+                        window._receiptUploadWaitingOrActive = false;
+                        window._receiptSubmitLock = false;
+                        _setReceiptUploadStage('Submission failed — Connection unavailable.', 'error');
                         if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
                         if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
-                        showToast((result && result.message) || 'Could not record SociaBuzz confirmation.');
                     }
-                })
-                .withFailureHandler(function(err) {
-                    window._receiptUploadWaitingOrActive = false;
-                    if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
-                    if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
-                    showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'confirmSociaBuzzPayment') : 'Could not submit payment confirmation.');
-                })
-                .confirmSociaBuzzPayment(currentQROrderId, email, 'Paid via SociaBuzz');
+                    return;
+                }
+                var waitGas = (window._gasPlaceOrderPromise && typeof window._gasPlaceOrderPromise.then === 'function')
+                    ? window._gasPlaceOrderPromise
+                    : Promise.resolve(currentQROrderId);
+                waitGas.then(function(gasOid) {
+                    var targetOid = gasOid || currentQROrderId;
+                    google.script.run
+                        .withSuccessHandler(function(result) {
+                            if (backgroundOnly) return;
+                            if (result && result.success) {
+                                var resolvedRef = result.receiptNumber || ('SBZ-' + targetOid);
+                                finalizeSbzUi(resolvedRef, result.receiptUrl || ('SOCIABUZZ://confirmed/' + targetOid));
+                            } else {
+                                window._receiptUploadWaitingOrActive = false;
+                                window._receiptSubmitLock = false;
+                                _setReceiptUploadStage('Submission failed: ' + ((result && result.message) || 'Unknown error'), 'error');
+                                if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
+                                if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
+                                showToast((result && result.message) || 'Could not record SociaBuzz confirmation.');
+                            }
+                        })
+                        .withFailureHandler(function(err) {
+                            if (backgroundOnly) return;
+                            window._receiptUploadWaitingOrActive = false;
+                            window._receiptSubmitLock = false;
+                            _setReceiptUploadStage('Submission failed', 'error');
+                            if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
+                            if (btn) { btn.disabled = false; btn.innerHTML = originalHtml; }
+                            showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'confirmSociaBuzzPayment') : 'Could not submit payment confirmation.');
+                        })
+                        .confirmSociaBuzzPayment(targetOid, email, 'Paid via SociaBuzz');
+                });
+            }
+
+            if (window.NexSbStage2 && typeof window.NexSbStage2.confirmSociaBuzzFast === 'function') {
+                window.NexSbStage2.confirmSociaBuzzFast(currentQROrderId, email).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        var ref = sbRes.receiptNumber || ('SBZ-' + currentQROrderId);
+                        finalizeSbzUi(ref, sbRes.receiptUrl || ('SOCIABUZZ://confirmed/' + currentQROrderId));
+                        confirmSbzViaGas(true);
+                        return;
+                    }
+                    confirmSbzViaGas(false);
+                });
+                return;
+            }
+
+            confirmSbzViaGas(false);
         }
 
         function handleReceiptFileSelect(file) {
@@ -21543,9 +22096,14 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 showToast('File is too large (max 12 MB).');
                 return;
             }
+            window._receiptSuccessDone = false;
+            window._receiptUploadSuccessDone = false;
+            _setReceiptUploadStage('Preparing image...', 'loading');
+
             var applyReceiptPreview = function(dataUrl, fileName, isImg) {
                 pendingReceiptDataUrl = dataUrl;
                 pendingReceiptFileName = fileName;
+                _setReceiptUploadStage('hide', 'hide');
 
                 var preview = document.getElementById('receiptPreview');
                 var previewImg = document.getElementById('receiptPreviewImg');
@@ -21558,7 +22116,8 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 } else {
                     previewImg.style.display = 'none';
                 }
-                previewName.textContent = fileName;
+                var approxKb = dataUrl && dataUrl.indexOf('data:') === 0 ? Math.round((dataUrl.length * 0.75) / 1024) : Math.round(file.size / 1024);
+                previewName.textContent = fileName + (approxKb > 0 ? ' (' + approxKb + ' KB)' : '');
                 preview.style.display = 'flex';
                 if (uploadArea) uploadArea.style.display = 'none';
 
@@ -21570,27 +22129,44 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             reader.onload = function(ev) {
                 var rawDataUrl = ev.target.result;
                 var isImage = file.type.indexOf('image/') === 0;
-                // Auto-compress mobile receipt photos/screenshots (>450KB) for faster reliable upload
-                if (isImage && file.size > 450 * 1024) {
+                // Auto-compress mobile receipt photos/screenshots (>450KB or >65KB) preserving sharp transaction numbers
+                var needsCompression = isImage && (file.size > 450 * 1024 || file.size > 65 * 1024 || rawDataUrl.length > 90000);
+                if (needsCompression) {
                     var imgEl = new Image();
                     imgEl.onload = function() {
                         try {
-                            var maxDim = 1400;
-                            var w = imgEl.naturalWidth || imgEl.width;
-                            var h = imgEl.naturalHeight || imgEl.height;
-                            if (w > maxDim || h > maxDim) {
-                                var ratio = Math.min(maxDim / w, maxDim / h);
-                                w = Math.round(w * ratio);
-                                h = Math.round(h * ratio);
+                            var encodeScaled = function(maxDim, quality) {
+                                var w = imgEl.naturalWidth || imgEl.width || 1000;
+                                var h = imgEl.naturalHeight || imgEl.height || 1000;
+                                if (w > maxDim || h > maxDim) {
+                                    var ratio = Math.min(maxDim / w, maxDim / h);
+                                    w = Math.max(1, Math.round(w * ratio));
+                                    h = Math.max(1, Math.round(h * ratio));
+                                }
+                                var canvas = document.createElement('canvas');
+                                canvas.width = w;
+                                canvas.height = h;
+                                var ctx = canvas.getContext('2d');
+                                ctx.fillStyle = '#ffffff';
+                                ctx.fillRect(0, 0, w, h);
+                                ctx.drawImage(imgEl, 0, 0, w, h);
+                                return canvas.toDataURL('image/jpeg', quality);
+                            };
+
+                            var compressed = encodeScaled(1100, 0.74);
+                            if (compressed.length > 210000) {
+                                var secondPass = encodeScaled(980, 0.60);
+                                if (secondPass.length < compressed.length) compressed = secondPass;
                             }
-                            var canvas = document.createElement('canvas');
-                            canvas.width = w;
-                            canvas.height = h;
-                            var ctx = canvas.getContext('2d');
-                            ctx.drawImage(imgEl, 0, 0, w, h);
-                            var compressed = canvas.toDataURL('image/jpeg', 0.80);
+                            if (compressed.length > 310000) {
+                                var thirdPass = encodeScaled(840, 0.50);
+                                if (thirdPass.length < compressed.length) compressed = thirdPass;
+                            }
+                            var finalDataUrl = (compressed && compressed.indexOf('data:image/') === 0 && compressed.length < rawDataUrl.length)
+                                ? compressed
+                                : rawDataUrl;
                             var baseName = String(file.name || 'receipt.jpg').replace(/\.[^.]+$/, '') + '.jpg';
-                            applyReceiptPreview(compressed, baseName, true);
+                            applyReceiptPreview(finalDataUrl, baseName, true);
                         } catch (cErr) {
                             applyReceiptPreview(rawDataUrl, file.name, true);
                         }
@@ -21603,25 +22179,35 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 }
                 applyReceiptPreview(rawDataUrl, file.name, isImage);
             };
+            reader.onerror = function() {
+                _setReceiptUploadStage('Could not read file — please try another image.', 'error');
+            };
             reader.readAsDataURL(file);
         }
 
         function submitReceiptUpload() {
             if (!pendingReceiptDataUrl || !currentQROrderId) return;
+            if (window._receiptSubmitLock) return;
             var btn = document.getElementById('receiptUploadBtn');
-            var originalText = btn.innerHTML;
+            var originalText = btn ? btn.innerHTML : '<i class="fas fa-upload"></i> Submit Receipt';
             var saveLaterBtnEl = document.getElementById('qrSaveForLaterBtn');
             window._receiptUploadWaitingOrActive = true;
+            window._receiptSubmitLock = true;
             if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'none';
+
             if (currentQROrderId === 'PENDING' && window._pendingOrderPromise) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Confirming Order ID...';
+                _setReceiptUploadStage('Checking order...', 'loading');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking order...';
+                }
                 window._pendingOrderPromise.then(function(resolvedId) {
+                    window._receiptSubmitLock = false;
                     if (!resolvedId) {
                         window._receiptUploadWaitingOrActive = false;
+                        _setReceiptUploadStage('Submission failed — Order ID could not be confirmed.', 'error');
                         if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
-                        btn.disabled = false;
-                        btn.innerHTML = originalText;
+                        if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
                         return;
                     }
                     currentQROrderId = resolvedId;
@@ -21629,44 +22215,156 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 });
                 return;
             }
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking order...';
+            }
+            _setReceiptUploadStage('Checking order...', 'loading');
 
             var email = (customer && customer.email) ? customer.email : '';
+            var targetOid = currentQROrderId;
+            var receiptDataCopy = pendingReceiptDataUrl;
+            var receiptNameCopy = pendingReceiptFileName;
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    window._receiptUploadWaitingOrActive = false;
-                    if (result && result.success) {
-                        remove_pending_payment_session(currentQROrderId);
-                        document.getElementById('receiptActions').style.display = 'none';
-                        document.getElementById('receiptPreview').style.display = 'none';
-                        var saveLaterBtn = document.getElementById('qrSaveForLaterBtn');
-                        if (saveLaterBtn) saveLaterBtn.style.display = 'none';
-                        document.getElementById('receiptNumberDisplay').textContent = result.receiptNumber;
-                        document.getElementById('receiptSuccess').style.display = 'block';
-                        var doneBtn = document.getElementById('qrDoneBtn');
-                        if (doneBtn) doneBtn.style.display = 'flex'; // ✅ Show the Done button
-                        showToast('Receipt uploaded! Ref: ' + result.receiptNumber);
-                        _applyLocalPaymentSubmittedUpdate(currentQROrderId, result.receiptNumber, result.receiptUrl || '');
+            function generateRefNum() {
+                var kl = new Date(Date.now() + (8 * 60 * 60 * 1000));
+                var ymd = kl.getUTCFullYear() + String(kl.getUTCMonth() + 1).padStart(2, '0') + String(kl.getUTCDate()).padStart(2, '0');
+                return 'RCT-' + ymd + '-' + String(Math.floor(1000 + Math.random() * 9000));
+            }
 
-                        if (isAdmin) { loadOrders(); loadAdvancedDashboard(); loadPendingOrders(); }
-                        if (customer) loadMyOrders();
-                    } else {
+            function finishReceiptUi(refNum, receiptUrl, skipMyOrdersReload) {
+                window._receiptUploadWaitingOrActive = false;
+                window._receiptSubmitLock = false;
+                window._receiptUploadSuccessDone = true;
+                _setReceiptUploadStage('Submission successful', 'success');
+                remove_pending_payment_session(targetOid);
+                var actEl = document.getElementById('receiptActions');
+                var prevEl = document.getElementById('receiptPreview');
+                var slBtn = document.getElementById('qrSaveForLaterBtn');
+                var doneBtn = document.getElementById('qrDoneBtn');
+                var numDisp = document.getElementById('receiptNumberDisplay');
+                var sucBox = document.getElementById('receiptSuccess');
+                if (actEl) actEl.style.display = 'none';
+                if (prevEl) prevEl.style.display = 'none';
+                if (slBtn) slBtn.style.display = 'none';
+                if (numDisp) numDisp.textContent = refNum;
+                if (sucBox) sucBox.style.display = 'block';
+                if (doneBtn) doneBtn.style.display = 'flex';
+                showToast('Receipt uploaded! Ref: ' + refNum);
+                _applyLocalPaymentSubmittedUpdate(targetOid, refNum, receiptUrl || '');
+                if (!skipMyOrdersReload) {
+                    if (isAdmin) { loadOrders(); loadAdvancedDashboard(); loadPendingOrders(); }
+                    if (customer) loadMyOrders();
+                }
+            }
+
+            function uploadAndArchiveViaGas(backgroundOnly, fixedRefNum) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                    if (!backgroundOnly) {
+                        window._receiptUploadWaitingOrActive = false;
+                        window._receiptSubmitLock = false;
+                        _setReceiptUploadStage('Submission failed — Server unavailable.', 'error');
                         if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
-                        btn.disabled = false;
-                        btn.innerHTML = originalText;
-                        showToast((result && result.message) || 'Upload failed.');
+                        if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
                     }
-                })
-                .withFailureHandler(function(err) {
+                    return;
+                }
+                var waitGas = (window._gasPlaceOrderPromise && typeof window._gasPlaceOrderPromise.then === 'function')
+                    ? window._gasPlaceOrderPromise
+                    : Promise.resolve(targetOid);
+                waitGas.then(function(gasOid) {
+                    var resolvedOid = gasOid || targetOid;
+                    google.script.run
+                        .withSuccessHandler(function(result) {
+                            if (backgroundOnly) {
+                                if (result && result.success && result.receiptUrl && result.receiptUrl.indexOf('https://') === 0) {
+                                    _applyLocalPaymentSubmittedUpdate(resolvedOid, result.receiptNumber || fixedRefNum, result.receiptUrl);
+                                }
+                                return;
+                            }
+                            if (result && result.success) {
+                                finishReceiptUi(result.receiptNumber, result.receiptUrl || '', false);
+                            } else {
+                                window._receiptUploadWaitingOrActive = false;
+                                window._receiptSubmitLock = false;
+                                _setReceiptUploadStage('Submission failed: ' + ((result && result.message) || 'Upload failed.'), 'error');
+                                if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
+                                if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                                showToast((result && result.message) || 'Upload failed.');
+                            }
+                        })
+                        .withFailureHandler(function(err) {
+                            if (backgroundOnly) return;
+                            window._receiptUploadWaitingOrActive = false;
+                            window._receiptSubmitLock = false;
+                            _setReceiptUploadStage('Submission failed — Please try again.', 'error');
+                            if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
+                            if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                            showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'uploadReceipt') : 'Could not upload receipt right now.');
+                        })
+                        .uploadReceipt(resolvedOid, email, receiptNameCopy, receiptDataCopy);
+                });
+            }
+
+            var canUseFastSupabase = !!(
+                window.NexSbStage2 &&
+                typeof window.NexSbStage2.submitPaymentReceiptFast === 'function' &&
+                receiptDataCopy.indexOf('data:image/') === 0 &&
+                receiptDataCopy.length <= 355000
+            );
+
+            if (!canUseFastSupabase) {
+                _setReceiptUploadStage('Uploading receipt...', 'loading');
+                if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
+                uploadAndArchiveViaGas(false, '');
+                return;
+            }
+
+            var refToSave = generateRefNum();
+            _setReceiptUploadStage('Uploading receipt...', 'loading');
+            if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
+
+            var valPromise = (typeof window.NexSbStage2.validateOrderForReceiptFast === 'function')
+                ? window.NexSbStage2.validateOrderForReceiptFast(targetOid, email)
+                : Promise.resolve({ ok: true, found: true });
+
+            valPromise.then(function(valRes) {
+                if (valRes && valRes.found && (valRes.status === 'Paid' || valRes.status === 'Shipped' || valRes.status === 'Cancelled')) {
                     window._receiptUploadWaitingOrActive = false;
+                    window._receiptSubmitLock = false;
+                    _setReceiptUploadStage('Order ' + targetOid + ' is already ' + valRes.status + '.', 'error');
                     if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
-                    btn.disabled = false;
-                    btn.innerHTML = originalText;
-                    showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'uploadReceipt') : 'Could not upload receipt right now.');
-                })
-                .uploadReceipt(currentQROrderId, email, pendingReceiptFileName, pendingReceiptDataUrl);
+                    if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                    showToast('Order ' + targetOid + ' is already "' + valRes.status + '".');
+                    return;
+                }
+                _setReceiptUploadStage('Saving payment information...', 'loading');
+                if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving payment information...';
+
+                window.NexSbStage2.submitPaymentReceiptFast(targetOid, email, refToSave, receiptDataCopy, currentQRMethodLabel).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        var finalRef = sbRes.receiptNumber || refToSave;
+                        finishReceiptUi(finalRef, sbRes.receiptUrl || receiptDataCopy, false);
+                        // Archive permanent copy to Google Drive & purge temp bytes in Supabase asynchronously
+                        uploadAndArchiveViaGas(true, finalRef);
+                        return;
+                    }
+                    if (sbRes && sbRes.error === 'already_processed') {
+                        window._receiptUploadWaitingOrActive = false;
+                        window._receiptSubmitLock = false;
+                        _setReceiptUploadStage(sbRes.message || 'Order already processed.', 'error');
+                        if (saveLaterBtnEl) saveLaterBtnEl.style.display = 'flex';
+                        if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
+                        showToast(sbRes.message || 'Order already processed.');
+                        return;
+                    }
+                    // Fallback transparently to GAS if order not yet in Supabase or Stage 6 SQL not applied yet
+                    _setReceiptUploadStage('Uploading receipt...', 'loading');
+                    if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
+                    uploadAndArchiveViaGas(false, '');
+                });
+            });
         }
 
         (function setupPaymentFlowEvents() {
@@ -22998,9 +23696,26 @@ function runBulkOrderAction(checkboxSelector, newStatus, triggerBtn) {
     if (!confirm('Update ' + ids.length + ' selected order(s) to "' + newStatus + '"?')) return;
     var origHtml = triggerBtn ? triggerBtn.innerHTML : '';
     if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...'; }
+    var isBulkShip = (newStatus === 'Shipped');
+    var statusOpts = isBulkShip ? { fulfilmentStatus: 'Shipped' } : (newStatus === 'Cancelled' ? { paymentStatus: 'Cancelled', fulfilmentStatus: 'Cancelled' } : { paymentStatus: newStatus });
+    var lockPatch = isBulkShip ? { 'Fulfilment Status': 'Shipped' } : (newStatus === 'Cancelled' ? { 'Payment Status': 'Cancelled', 'Fulfilment Status': 'Cancelled' } : { 'Payment Status': newStatus });
+    var sbReady = !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady());
+    if (sbReady) {
+        ids.forEach(function(oid) {
+            if (typeof window.NexSbAdmin.recordOrderMutation === 'function') {
+                window.NexSbAdmin.recordOrderMutation(oid, lockPatch, false);
+            }
+            if (typeof window.NexSbAdmin.updateOrderStatusFast === 'function') {
+                window.NexSbAdmin.updateOrderStatusFast(oid, statusOpts);
+            }
+        });
+    }
     google.script.run
         .withSuccessHandler(function(res) {
             if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+            if (res && res.success === false && sbReady && typeof window.NexSbAdmin.clearOrderMutation === 'function') {
+                ids.forEach(function(oid) { window.NexSbAdmin.clearOrderMutation(oid); });
+            }
             showToast((res && res.message) || ('Updated ' + ids.length + ' order(s).'));
             loadOrders();
             loadPendingOrders();
@@ -23206,39 +23921,60 @@ function renderAdminOrdersTable(orders) {
                 });
             }
 
-            // Mark as Shipped
+                    // Mark as Shipped
             var shipBtns = ordersList.querySelectorAll('.mark-shipped-btn');
             for (var b = 0; b < shipBtns.length; b++) {
                 shipBtns[b].addEventListener('click', function() {
                     var oid = this.dataset.orderid;
                     if (!confirm('Mark order ' + oid + ' as Shipped?\n\nThe customer will then see an "Order Received" button.')) return;
                     var btn = this;
-                    var rollback = (window.NexSbAdmin && window.NexSbAdmin.isReady())
-                        ? window.NexSbAdmin.applyOptimisticOrderUpdate(oid, { 'Fulfilment Status': 'Shipped', _tab: 'To Receive', _customerStatus: 'Shipped' })
-                        : null;
-                    if (rollback) {
-                        showToast('✅ Order shipped.');
-                    } else {
-                        btn.disabled = true;
-                        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+                    var sbReady = !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady());
+                    var shipPatch = { 'Payment Status': 'Paid', 'Fulfilment Status': 'Shipped', _tab: 'To Receive', _customerStatus: 'Shipped', _sbConfirmedAt: Date.now() };
+                    var rollback = null;
+                    var gasRejected = false;
+                    var shipToastShown = false;
+
+                    if (sbReady && typeof window.NexSbAdmin.recordOrderMutation === 'function') {
+                        window.NexSbAdmin.recordOrderMutation(oid, shipPatch, false);
+                    }
+                    if (sbReady && typeof window.NexSbAdmin.updateOrderStatusFast === 'function') {
+                        window.NexSbAdmin.updateOrderStatusFast(oid, { paymentStatus: 'Paid', fulfilmentStatus: 'Shipped' }).then(function(sbRes) {
+                            if (gasRejected) return;
+                            if (sbRes && sbRes.ok) {
+                                rollback = window.NexSbAdmin.applyOptimisticOrderUpdate(oid, sbRes.orderPayload || shipPatch);
+                                if (!shipToastShown) { shipToastShown = true; showToast('✅ Order shipped.'); }
+                            }
+                        });
                     }
                     google.script.run
 .withSuccessHandler(function(res) {
     if (res && res.success === false) {
+        gasRejected = true;
+        if (sbReady && typeof window.NexSbAdmin.clearOrderMutation === 'function') window.NexSbAdmin.clearOrderMutation(oid);
         if (rollback) rollback();
         showToast('❌ Shipping blocked: ' + (res.message || 'Unknown error'));
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-truck"></i> Mark as Shipped';
         if (!rollback) loadOrders();
         return;
     }
-    if (!rollback) {
-        showToast('✅ Order shipped.');
-        loadOrders();
+    if (sbReady && !rollback && typeof window.NexSbAdmin.applyOptimisticOrderUpdate === 'function') {
+        window.NexSbAdmin.recordOrderMutation(oid, shipPatch, true);
+        rollback = window.NexSbAdmin.applyOptimisticOrderUpdate(oid, shipPatch);
     }
+    if (!shipToastShown) {
+        shipToastShown = true;
+        showToast('✅ Order shipped.');
+    }
+    if (!sbReady) loadOrders();
 })
                         .withFailureHandler(function(err) {
-                            if (rollback) rollback();
-                            showToast('Error: ' + err.message);
-                            if (!rollback) {
+                            if (!shipToastShown) {
+                                if (sbReady && typeof window.NexSbAdmin.clearOrderMutation === 'function') window.NexSbAdmin.clearOrderMutation(oid);
+                                if (rollback) rollback();
+                                showToast('Error: ' + err.message);
                                 btn.disabled = false;
                                 btn.innerHTML = '<i class="fas fa-truck"></i> Mark as Shipped';
                             }
@@ -23253,12 +23989,21 @@ function _fetchAdminOrdersPreferred(seqKey, onSuccess, onFailure) {
     window[seqKey] = (window[seqKey] || 0) + 1;
     var seq = window[seqKey];
 
+    function protectStaleOrders(orders) {
+        if (!Array.isArray(orders)) return orders;
+        if (window.NexSbAdmin && typeof window.NexSbAdmin.mergeWithMutationLocks === 'function') {
+            return window.NexSbAdmin.mergeWithMutationLocks(orders);
+        }
+        return orders;
+    }
+
     function fromGas() {
         google.script.run
             .withSuccessHandler(function(orders) {
                 if (seq !== window[seqKey]) return;
-                if (Array.isArray(orders)) window._adminAllOrdersCache = orders;
-                onSuccess(orders);
+                var guarded = protectStaleOrders(orders);
+                if (Array.isArray(guarded)) window._adminAllOrdersCache = guarded;
+                onSuccess(guarded);
             })
             .withFailureHandler(function(err) {
                 if (seq !== window[seqKey]) return;
@@ -23272,8 +24017,9 @@ function _fetchAdminOrdersPreferred(seqKey, onSuccess, onFailure) {
             window.NexSbAdmin.fetchOrdersFast().then(function(sbRes) {
                 if (seq !== window[seqKey]) return;
                 if (sbRes && sbRes.ok && Array.isArray(sbRes.orders) && sbRes.orders.length > 0) {
-                    window._adminAllOrdersCache = sbRes.orders;
-                    onSuccess(sbRes.orders);
+                    var guarded = protectStaleOrders(sbRes.orders);
+                    window._adminAllOrdersCache = guarded;
+                    onSuccess(guarded);
                     return;
                 }
                 fromGas();
@@ -23341,6 +24087,15 @@ function loadOrders() {
         window.getStatusValue = getStatusValue;
 
         function updateOrderStatus(orderId, newStatus) {
+    var oidKey = String(orderId || '').trim().toUpperCase();
+    if (!oidKey) return;
+    window._adminApprovalInflight = window._adminApprovalInflight || {};
+    if (window._adminApprovalInflight[oidKey]) {
+        showToast('⏳ Order ' + orderId + ' update already in progress...');
+        return;
+    }
+    window._adminApprovalInflight[oidKey] = true;
+
     var targetSelect = null;
     if (ordersList) {
         var selects = ordersList.querySelectorAll('.order-status-select');
@@ -23353,40 +24108,147 @@ function loadOrders() {
         }
     }
 
-    var sbReady = !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady());
-    var rollback = sbReady
-        ? window.NexSbAdmin.applyOptimisticOrderUpdate(orderId, { 'Payment Status': newStatus })
-        : null;
-    if (sbReady) {
-        showToast('✅ Order ' + orderId + ' → ' + newStatus);
+    var lockedBtns = [];
+    if (approvalList) {
+        var appBtns = approvalList.querySelectorAll('.approve-btn, .cancel-btn');
+        for (var b = 0; b < appBtns.length; b++) {
+            if (String((appBtns[b].dataset && appBtns[b].dataset.orderid) || '').toUpperCase() === oidKey) {
+                lockedBtns.push({ el: appBtns[b], html: appBtns[b].innerHTML, disabled: appBtns[b].disabled });
+                appBtns[b].disabled = true;
+                if (appBtns[b].classList && appBtns[b].classList.contains('approve-btn')) {
+                    appBtns[b].innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + (newStatus === 'Paid' ? 'Approving...' : 'Updating...');
+                }
+            }
+        }
     }
 
+    function restoreControls() {
+        delete window._adminApprovalInflight[oidKey];
+        if (targetSelect && document.body.contains(targetSelect)) targetSelect.disabled = false;
+        for (var k = 0; k < lockedBtns.length; k++) {
+            if (lockedBtns[k].el) {
+                lockedBtns[k].el.disabled = false;
+                lockedBtns[k].el.innerHTML = lockedBtns[k].html;
+            }
+        }
+    }
+
+    var sbReady = !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady());
+    var prevSnapshot = null;
+    if (Array.isArray(window._adminAllOrdersCache)) {
+        for (var si = 0; si < window._adminAllOrdersCache.length; si++) {
+            if (String(window._adminAllOrdersCache[si]['Order ID'] || '').trim().toUpperCase() === oidKey) {
+                prevSnapshot = JSON.parse(JSON.stringify(window._adminAllOrdersCache[si]));
+                break;
+            }
+        }
+    }
+
+    var statusPatch = {
+        'Payment Status': newStatus,
+        _customerStatus: newStatus === 'Paid' ? 'Paid — Awaiting Shipment' : (newStatus === 'Cancelled' ? 'Cancelled' : newStatus),
+        _tab: newStatus === 'Paid' ? 'To Ship' : (newStatus === 'Cancelled' ? 'All' : 'To Pay'),
+        _sbConfirmedAt: Date.now()
+    };
+
+    var confirmedApplied = false;
+    var activeRollback = null;
+    var gasFailed = false;
+    var toastShown = false;
+
+    function applyConfirmedState(serverPayload) {
+        if (gasFailed) return;
+        var patchToApply = (serverPayload && typeof serverPayload === 'object') ? serverPayload : statusPatch;
+        if (!confirmedApplied) {
+            confirmedApplied = true;
+            if (sbReady && typeof window.NexSbAdmin.recordOrderMutation === 'function') {
+                window.NexSbAdmin.recordOrderMutation(orderId, patchToApply, true);
+            }
+            if (sbReady && typeof window.NexSbAdmin.applyOptimisticOrderUpdate === 'function') {
+                activeRollback = window.NexSbAdmin.applyOptimisticOrderUpdate(orderId, patchToApply);
+            } else if (Array.isArray(window._adminAllOrdersCache)) {
+                for (var u = 0; u < window._adminAllOrdersCache.length; u++) {
+                    if (String(window._adminAllOrdersCache[u]['Order ID'] || '').trim().toUpperCase() === oidKey) {
+                        window._adminAllOrdersCache[u] = Object.assign({}, window._adminAllOrdersCache[u], patchToApply);
+                        if (typeof window.renderAdminOrdersTable === 'function') window.renderAdminOrdersTable(window._adminAllOrdersCache);
+                        if (typeof window.applyOrdersToApprovalQueue === 'function') window.applyOrdersToApprovalQueue(window._adminAllOrdersCache);
+                        break;
+                    }
+                }
+            }
+        }
+        if (!toastShown) {
+            toastShown = true;
+            showToast('✅ Order ' + orderId + ' → ' + newStatus);
+        }
+    }
+
+    if (sbReady && typeof window.NexSbAdmin.recordOrderMutation === 'function') {
+        window.NexSbAdmin.recordOrderMutation(orderId, statusPatch, false);
+    }
+
+    // 1. Atomic Supabase update (~100 ms): update UI & notify ONLY after actual DB confirmation
+    if (sbReady && typeof window.NexSbAdmin.updateOrderStatusFast === 'function') {
+        window.NexSbAdmin.updateOrderStatusFast(orderId, { paymentStatus: newStatus }).then(function(sbRes) {
+            if (gasFailed) return;
+            if (sbRes && sbRes.ok) {
+                delete window._adminApprovalInflight[oidKey];
+                applyConfirmedState(sbRes.orderPayload || statusPatch);
+            }
+        });
+    }
+
+    // 2. Authoritative GAS execution (Google Sheets backup, Robux allocation, wallet points, emails)
     google.script.run
         .withSuccessHandler(function (res) {
+            restoreControls();
             if (res && res.success === false) {
-                if (rollback) rollback();
-                if (targetSelect && document.body.contains(targetSelect)) targetSelect.disabled = false;
+                gasFailed = true;
+                if (sbReady && typeof window.NexSbAdmin.clearOrderMutation === 'function') {
+                    window.NexSbAdmin.clearOrderMutation(orderId);
+                }
+                if (activeRollback) {
+                    activeRollback();
+                } else if (prevSnapshot && Array.isArray(window._adminAllOrdersCache)) {
+                    for (var ri = 0; ri < window._adminAllOrdersCache.length; ri++) {
+                        if (String(window._adminAllOrdersCache[ri]['Order ID'] || '').trim().toUpperCase() === oidKey) {
+                            window._adminAllOrdersCache[ri] = prevSnapshot;
+                            if (typeof window.renderAdminOrdersTable === 'function') window.renderAdminOrdersTable(window._adminAllOrdersCache);
+                            if (typeof window.applyOrdersToApprovalQueue === 'function') window.applyOrdersToApprovalQueue(window._adminAllOrdersCache);
+                            break;
+                        }
+                    }
+                }
+                // Reconcile Supabase back to prior status if Supabase fast RPC had pre-committed
+                if (confirmedApplied && prevSnapshot && sbReady && typeof window.NexSbAdmin.updateOrderStatusFast === 'function') {
+                    window.NexSbAdmin.updateOrderStatusFast(orderId, {
+                        paymentStatus: prevSnapshot['Payment Status'] || 'Awaiting Verification',
+                        fulfilmentStatus: prevSnapshot['Fulfilment Status'] || ''
+                    });
+                }
                 showToast('❌ ' + (res.message || 'Error updating order status.'));
                 if (!sbReady) {
                     try { loadOrders(); } catch (e) { console.warn('loadOrders:', e); }
                 }
                 return;
             }
-            if (targetSelect && document.body.contains(targetSelect)) targetSelect.disabled = false;
+            applyConfirmedState(null);
             if (!sbReady || !window.NexSbAdmin.isRealtimeReady()) {
                 try { loadOrders(); } catch (e) { console.warn('loadOrders:', e); }
                 try { loadPendingOrders(); } catch (e) { console.warn('loadPendingOrders:', e); }
             }
             try { loadAdvancedDashboard(); } catch (e) { console.warn('loadAdvancedDashboard:', e); }
-            if (!sbReady) {
-                showToast('✅ Order ' + orderId + ' → ' + newStatus);
-            }
         })
         .withFailureHandler(function (err) {
-            if (rollback) rollback();
-            showToast('❌ Error updating order status.');
+            restoreControls();
+            if (!confirmedApplied) {
+                if (sbReady && typeof window.NexSbAdmin.clearOrderMutation === 'function') {
+                    window.NexSbAdmin.clearOrderMutation(orderId);
+                }
+                if (activeRollback) activeRollback();
+                showToast('❌ Error updating order status: ' + ((err && err.message) || 'Connection failed'));
+            }
             console.error('updateOrderStatus error:', err);
-            if (targetSelect && document.body.contains(targetSelect)) targetSelect.disabled = false;
         })
         .updateOrderStatus(orderId, newStatus);
 }
@@ -23535,13 +24397,17 @@ function loadOrders() {
                             '<span style="font-size:11px; color:#8aa1c0;">No receipt needed &bull; <a href="https://sociabuzz.com/nex4up/tribe" target="_blank" rel="noopener noreferrer" style="color:#f7d875;">SociaBuzz</a></span>' +
                         '</div></td>';
                 } else if (receiptUrl) {
-                    var isImage = receiptUrl.match(/\.(jpeg|jpg|gif|png|webp)$/i) != null;
-                    if (isImage) {
-                        html2 += '<td><a href="' + receiptUrl + '" target="_blank" title="Click to view full receipt">' +
-                                 '<img src="' + receiptUrl + '" loading="lazy" style="width:60px; height:45px; object-fit:cover; border-radius:6px; border:1px solid #2a3a52; transition:transform 0.2s;" onmouseover="this.style.transform=\'scale(1.1)\'" onmouseout="this.style.transform=\'scale(1)\'" />' +
-                                 '</a></td>';
+                    var isDataImg = receiptUrl.indexOf('data:image/') === 0;
+                    var isDriveImg = receiptUrl.indexOf('drive.google.com') !== -1 || receiptUrl.indexOf('lh3.googleusercontent.com') !== -1;
+                    var isImage = isDataImg || isDriveImg || receiptUrl.match(/\.(jpeg|jpg|gif|png|webp)(\?|$)/i) != null;
+                    if (isImage && !receiptUrl.match(/\.pdf(\?|$)/i)) {
+                        var safeEscUrl = escapeApprovalHtml(receiptUrl);
+                        var safeEscNum = escapeApprovalHtml(receiptNum || orderId);
+                        html2 += '<td><button type="button" class="approval-receipt-preview-btn" data-url="' + safeEscUrl + '" data-oid="' + escapeApprovalHtml(orderId) + '" data-ref="' + safeEscNum + '" title="Click to view full receipt" style="background:none;border:none;padding:0;cursor:pointer;">' +
+                                 '<img src="' + safeEscUrl + '" loading="lazy" style="width:60px; height:45px; object-fit:cover; border-radius:6px; border:1px solid #2a3a52; transition:transform 0.2s;" onmouseover="this.style.transform=\'scale(1.1)\'" onmouseout="this.style.transform=\'scale(1)\'" />' +
+                                 '</button></td>';
                     } else {
-                        html2 += '<td><a href="' + receiptUrl + '" target="_blank" style="color:#f7d875; font-weight:600; display:flex; align-items:center; gap:6px;"><i class="fas fa-file-pdf" style="font-size:18px;"></i> View PDF</a></td>';
+                        html2 += '<td><a href="' + escapeApprovalHtml(receiptUrl) + '" target="_blank" style="color:#f7d875; font-weight:600; display:flex; align-items:center; gap:6px;"><i class="fas fa-file-pdf" style="font-size:18px;"></i> View PDF</a></td>';
                     }
                 } else {
                     html2 += '<td><span style="color:#ff6b6b; font-size:12px; font-weight:600; background:rgba(255,107,107,0.1); padding:4px 8px; border-radius:20px; border:1px solid rgba(255,107,107,0.3); white-space:nowrap;"><i class="fas fa-exclamation-circle"></i> No Receipt</span></td>';
@@ -23593,6 +24459,40 @@ function loadOrders() {
                     }
                 });
             }
+            var recPrevBtns = approvalList.querySelectorAll('.approval-receipt-preview-btn');
+            for (var rpb = 0; rpb < recPrevBtns.length; rpb++) {
+                recPrevBtns[rpb].addEventListener('click', function() {
+                    openAdminReceiptLightbox(this.getAttribute('data-url'), this.getAttribute('data-oid'), this.getAttribute('data-ref'));
+                });
+            }
+        }
+
+        function openAdminReceiptLightbox(url, orderId, refNum) {
+            if (!url) return;
+            var existing = document.getElementById('nexAdminReceiptLightbox');
+            if (existing) existing.remove();
+            var ov = document.createElement('div');
+            ov.id = 'nexAdminReceiptLightbox';
+            ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(6,10,18,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;';
+            var isExternal = url.indexOf('http://') === 0 || url.indexOf('https://') === 0;
+            ov.innerHTML =
+                '<div style="background:#121821;border:1px solid #2a3a52;border-radius:16px;max-width:680px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.6);">' +
+                    '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1e2a3a;">' +
+                        '<div style="font-size:13.5px;font-weight:700;color:#e8edf5;">Receipt: <span style="color:#f7d875;">' + escapeApprovalHtml(orderId || '') + '</span>' + (refNum ? ' <small style="color:#8aa1c0;">(' + escapeApprovalHtml(refNum) + ')</small>' : '') + '</div>' +
+                        '<div style="display:flex;align-items:center;gap:8px;">' +
+                            (isExternal ? '<a href="' + escapeApprovalHtml(url) + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#38bdf8;text-decoration:none;padding:5px 10px;border:1px solid rgba(56,189,248,0.35);border-radius:8px;">Open Original</a>' : '<span style="font-size:11px;color:#4ade80;padding:4px 8px;border:1px solid rgba(74,222,128,0.3);border-radius:8px;">Compressed Fast Preview</span>') +
+                            '<button type="button" id="nexReceiptLbClose" style="background:none;border:none;color:#8aa1c0;font-size:20px;cursor:pointer;padding:2px 6px;">&times;</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="padding:14px;overflow:auto;display:flex;justify-content:center;align-items:center;background:#0b0e14;">' +
+                        '<img src="' + escapeApprovalHtml(url) + '" alt="Payment Receipt" style="max-width:100%;max-height:76vh;object-fit:contain;border-radius:8px;" />' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(ov);
+            var closeLb = function() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+            var closeBtn = document.getElementById('nexReceiptLbClose');
+            if (closeBtn) closeBtn.addEventListener('click', closeLb);
+            ov.addEventListener('click', function(e) { if (e.target === ov) closeLb(); });
         }
 
         // ✅ Update count badge above the table
@@ -30475,10 +31375,142 @@ function getGenreIcon(genreName) {
  * - selectMarketplaceLevel('Roblox', null)     -> Category View (shows Roblox Genres)
  * - selectMarketplaceLevel('Roblox', 'Robux')  -> Genre View (shows 100..1000 Robux packages)
  */
-function selectMarketplaceLevel(categoryName, genreName) {
-    selectedCategory = categoryName || null;
-    selectedGenre = genreName || null;
-    currentFilter = 'all';
+window.NexRouter = (function () {
+    var _homeScrollY = 0;
+    var _pendingProductId = null;
+
+    function encodeSeg(val) {
+        return encodeURIComponent(String(val || '').trim());
+    }
+
+    function decodeSeg(val) {
+        try {
+            return decodeURIComponent(String(val || '').trim());
+        } catch (e) {
+            return String(val || '').trim();
+        }
+    }
+
+    function buildHash(cat, genre, filter) {
+        if (cat && genre) return '#category/' + encodeSeg(cat) + '/genre/' + encodeSeg(genre);
+        if (cat) return '#category/' + encodeSeg(cat);
+        if (filter === 'hotselling') return '#hot-selling';
+        return '#home';
+    }
+
+    function parseHash(rawHash) {
+        var h = String(rawHash || '').replace(/^#\/?/, '').trim();
+        if (!h || h === 'home') return { category: null, genre: null, filter: 'all', handled: true };
+        if (h === 'hot-selling') return { category: null, genre: null, filter: 'hotselling', handled: true };
+        var mCat = h.match(/^category\/([^/]+)(?:\/genre\/([^/]+))?$/i);
+        if (mCat) {
+            return {
+                category: decodeSeg(mCat[1]) || null,
+                genre: mCat[2] ? (decodeSeg(mCat[2]) || null) : null,
+                filter: 'all',
+                handled: true
+            };
+        }
+        var mProd = h.match(/^product\/([0-9]+)$/i);
+        if (mProd) {
+            return {
+                productId: parseInt(mProd[1], 10) || null,
+                handled: true
+            };
+        }
+        return { handled: false };
+    }
+
+    function pushRoute(cat, genre, filter, replace) {
+        if (typeof window === 'undefined' || !window.location) return;
+        var nextHash = buildHash(cat, genre, filter);
+        if (window.location.hash === nextHash) return;
+        try {
+            if (typeof history !== 'undefined' && typeof history.pushState === 'function') {
+                var stateObj = { cat: cat || null, genre: genre || null, filter: filter || 'all' };
+                if (replace && typeof history.replaceState === 'function') {
+                    history.replaceState(stateObj, '', nextHash);
+                } else {
+                    history.pushState(stateObj, '', nextHash);
+                }
+            } else {
+                window.location.hash = nextHash;
+            }
+        } catch (e) {
+            try { window.location.hash = nextHash; } catch (e2) {}
+        }
+    }
+
+    function applyHashRoute() {
+        if (typeof window === 'undefined' || !window.location) return false;
+        if (typeof IS_ADMIN_MODE !== 'undefined' && IS_ADMIN_MODE) return false;
+        var parsed = parseHash(window.location.hash);
+        if (!parsed.handled) return false;
+        if (parsed.productId) {
+            _pendingProductId = parsed.productId;
+            if (Array.isArray(allGames) && allGames.length > 0 && typeof openProductModal === 'function') {
+                var found = null;
+                for (var i = 0; i < allGames.length; i++) {
+                    if (allGames[i].id === parsed.productId) { found = allGames[i]; break; }
+                }
+                if (found) {
+                    _pendingProductId = null;
+                    openProductModal(found);
+                }
+            }
+            return true;
+        }
+        if (typeof selectMarketplaceLevel === 'function') {
+            var returningHome = (!parsed.category && !parsed.genre && parsed.filter !== 'hotselling');
+            selectMarketplaceLevel(parsed.category, parsed.genre, {
+                filter: parsed.filter,
+                fromPopState: true,
+                restoreScroll: returningHome
+            });
+        }
+        return true;
+    }
+
+    function tryConsumePendingProduct() {
+        if (!_pendingProductId || !Array.isArray(allGames) || allGames.length === 0) return;
+        for (var i = 0; i < allGames.length; i++) {
+            if (allGames[i].id === _pendingProductId) {
+                var targetGame = allGames[i];
+                _pendingProductId = null;
+                if (typeof openProductModal === 'function') openProductModal(targetGame);
+                break;
+            }
+        }
+    }
+
+    return {
+        getHomeScrollY: function () { return _homeScrollY; },
+        setHomeScrollY: function (y) { _homeScrollY = Number(y) || 0; },
+        buildHash: buildHash,
+        parseHash: parseHash,
+        pushRoute: pushRoute,
+        applyHashRoute: applyHashRoute,
+        tryConsumePendingProduct: tryConsumePendingProduct
+    };
+})();
+
+function selectMarketplaceLevel(categoryName, genreName, opts) {
+    opts = opts || {};
+    var wasOnHome = (!selectedCategory && !selectedGenre && currentFilter !== 'hotselling');
+    var nextCategory = categoryName || null;
+    var nextGenre = genreName || null;
+    var nextFilter = opts.filter || 'all';
+    var enteringSubpage = !!(nextCategory || nextGenre || nextFilter === 'hotselling');
+    var returningHome = (!enteringSubpage && !wasOnHome);
+
+    if (wasOnHome && enteringSubpage && typeof window !== 'undefined') {
+        var curY = window.scrollY || window.pageYOffset || 0;
+        window.NexRouter.setHomeScrollY(curY);
+    }
+
+    selectedCategory = nextCategory;
+    selectedGenre = nextGenre;
+    currentFilter = nextFilter;
     currentPage = 1;
 
     // Close category dropdown if open
@@ -30486,14 +31518,27 @@ function selectMarketplaceLevel(categoryName, genreName) {
     if (dd) dd.classList.remove('open');
 
     // Ensure store view is visible
-    if (publicView.style.display === 'none') {
+    if (typeof publicView !== 'undefined' && publicView && publicView.style.display === 'none' && typeof showStoreView === 'function') {
         showStoreView();
+    }
+
+    if (!opts.fromPopState && window.NexRouter && typeof window.NexRouter.pushRoute === 'function') {
+        window.NexRouter.pushRoute(selectedCategory, selectedGenre, currentFilter, !!opts.replace);
     }
 
     renderAll();
 
-    // Smooth scroll to top of storefront
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Intentional SPA view positioning (avoid animated scroll jumps past homepage sections)
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        if (enteringSubpage) {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        } else if (returningHome && opts.restoreScroll && window.NexRouter.getHomeScrollY() > 0) {
+            var targetY = window.NexRouter.getHomeScrollY();
+            window.scrollTo({ top: targetY, behavior: 'auto' });
+        } else {
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+    }
 }
 
 function renderMarketplaceHeaderMenu(catalog) {
@@ -30595,7 +31640,7 @@ function renderMarketplaceBreadcrumbs() {
                 searchInput.value = '';
                 searchQuery = '';
                 clearSearchBtn.style.display = 'none';
-                selectMarketplaceLevel(null, null);
+                selectMarketplaceLevel(null, null, { restoreScroll: true });
             } else if (step === 'cat' && selectedCategory) {
                 selectMarketplaceLevel(selectedCategory, null);
             }
@@ -30614,6 +31659,62 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
     var prodSub = document.getElementById('mpProductsSectionSub');
 
     if (!catGrid || !genreGrid) return;
+
+    // 0. Render Dedicated Subpage Banner + Compact Sibling Genre Pills
+    var subpageBanner = document.getElementById('mpSubpageBanner');
+    var subpageIconBox = document.getElementById('mpSubpageIconBox');
+    var subpageTitle = document.getElementById('mpSubpageTitle');
+    var subpageSubtitle = document.getElementById('mpSubpageSubtitle');
+    var genreQuickPills = document.getElementById('mpGenreQuickPills');
+    var isDedicatedSubpage = !!(selectedCategory || selectedGenre || currentFilter === 'hotselling');
+
+    if (subpageBanner && subpageTitle && subpageSubtitle && genreQuickPills) {
+        if (!isDedicatedSubpage) {
+            subpageBanner.style.display = 'none';
+            genreQuickPills.innerHTML = '';
+        } else {
+            subpageBanner.style.display = 'flex';
+            if (currentFilter === 'hotselling' && !selectedCategory) {
+                if (subpageIconBox) subpageIconBox.innerHTML = '<i class="fas fa-fire"></i>';
+                subpageTitle.textContent = 'Hot Selling Packages';
+                subpageSubtitle.textContent = 'Most popular instant top-ups & items purchased on NEX4UP';
+                genreQuickPills.innerHTML = '<button type="button" class="page-btn active" style="padding:6px 12px;font-size:12px;" data-cat="" data-genre=""><i class="fas fa-th"></i> View All Categories</button>';
+                var hsAllBtn = genreQuickPills.querySelector('button');
+                if (hsAllBtn) {
+                    hsAllBtn.addEventListener('click', function () {
+                        selectMarketplaceLevel(null, null, { restoreScroll: false });
+                    });
+                }
+            } else if (selectedCategory) {
+                var activeCatObj = catalog.categoriesMap[selectedCategory];
+                var catTotalCount = activeCatObj ? activeCatObj.products.length : 0;
+                var siblingGenres = activeCatObj ? Object.keys(activeCatObj.genresMap).map(function (k) { return activeCatObj.genresMap[k]; }) : [];
+                if (subpageIconBox) subpageIconBox.innerHTML = '<i class="fas ' + getCategoryIcon(selectedCategory) + '"></i>';
+                subpageTitle.textContent = selectedGenre ? (selectedCategory + ' — ' + selectedGenre) : selectedCategory;
+                subpageSubtitle.textContent = catTotalCount + ' verified product' + (catTotalCount !== 1 ? 's' : '') + ' in ' + selectedCategory;
+
+                if (siblingGenres.length > 0) {
+                    var pillHtml = '';
+                    if (siblingGenres.length > 1) {
+                        var isAllCatActive = !selectedGenre;
+                        pillHtml += '<button type="button" class="page-btn ' + (isAllCatActive ? 'active' : '') + '" data-cat="' + escapeHtml(selectedCategory) + '" data-genre="" style="padding:6px 12px;font-size:12px;">All (' + catTotalCount + ')</button>';
+                    }
+                    siblingGenres.forEach(function (gObj) {
+                        var isActivePill = (selectedGenre === gObj.name);
+                        pillHtml += '<button type="button" class="page-btn ' + (isActivePill ? 'active' : '') + '" data-cat="' + escapeHtml(selectedCategory) + '" data-genre="' + escapeHtml(gObj.name) + '" style="padding:6px 12px;font-size:12px;">' + escapeHtml(gObj.name) + ' (' + gObj.products.length + ')</button>';
+                    });
+                    genreQuickPills.innerHTML = pillHtml;
+                    genreQuickPills.querySelectorAll('button[data-cat]').forEach(function (pBtn) {
+                        pBtn.addEventListener('click', function () {
+                            selectMarketplaceLevel(this.getAttribute('data-cat'), this.getAttribute('data-genre') || null);
+                        });
+                    });
+                } else {
+                    genreQuickPills.innerHTML = '';
+                }
+            }
+        }
+    }
 
     // 1. Render Level 1 Categories (Shown on Home, hidden when inside a specific Category)
     if (!selectedCategory && currentFilter !== 'hotselling' && !(searchQuery && searchQuery.trim())) {
@@ -30656,9 +31757,9 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
         catSection.style.display = 'none';
     }
 
-    // 2. Render Level 2 Genres
+    // 2. Render Level 2 Genres (Hidden when a specific genre is active so products appear at the top immediately)
     var genresToRender = [];
-    if (selectedCategory && catalog.categoriesMap[selectedCategory]) {
+    if (selectedCategory && !selectedGenre && catalog.categoriesMap[selectedCategory]) {
         var catObj = catalog.categoriesMap[selectedCategory];
         genresToRender = Object.keys(catObj.genresMap).map(function (k) { return catObj.genresMap[k]; });
         genreTitle.innerHTML = '<i class="fas ' + getCategoryIcon(selectedCategory) + '"></i> ' + escapeHtml(selectedCategory) + ' — Select a Genre';
@@ -30795,6 +31896,9 @@ renderAll = function () {
     updateStats();
     renderCart();
     populateAdminHierarchyDatalists(catalog);
+    if (window.NexRouter && typeof window.NexRouter.tryConsumePendingProduct === 'function') {
+        window.NexRouter.tryConsumePendingProduct();
+    }
 };
 
 // Update stats to include Category, Genre, and Product counts
@@ -31553,7 +32657,7 @@ updateProfileDropdown();
                 searchInput.value = '';
                 searchQuery = '';
                 clearSearchBtn.style.display = 'none';
-                selectMarketplaceLevel(null, null);
+                selectMarketplaceLevel(null, null, { restoreScroll: true });
             }
         });
     }
@@ -31569,11 +32673,7 @@ updateProfileDropdown();
     var hotBtn = document.getElementById('heroHotSellingBtn');
     if (hotBtn) {
         hotBtn.addEventListener('click', function () {
-            selectedCategory = null;
-            selectedGenre = null;
-            currentFilter = 'hotselling';
-            currentPage = 1;
-            renderAll();
+            selectMarketplaceLevel(null, null, { filter: 'hotselling' });
         });
     }
 
@@ -31601,7 +32701,10 @@ updateProfileDropdown();
         buyNowBtn.addEventListener('click', function () {
             if (modalAddBtn && !modalAddBtn.disabled) {
                 var prevCartCount = cart.length;
+                window._suppressCartDrawerOnce = true;
                 modalAddBtn.click();
+                window._suppressCartDrawerOnce = false;
+                if (typeof closeCartDrawer === 'function') closeCartDrawer();
                 // If item was added and modal closed, trigger checkout
                 if (!productOverlay.classList.contains('open') || cart.length >= prevCartCount) {
                     setTimeout(function () {
@@ -31612,9 +32715,26 @@ updateProfileDropdown();
         });
     }
 
+    // Browser Back/Forward + Hash Route Sync
+    if (typeof window !== 'undefined' && window.NexRouter) {
+        window.addEventListener('popstate', function () {
+            if (!IS_ADMIN_MODE) window.NexRouter.applyHashRoute();
+        });
+        window.addEventListener('hashchange', function () {
+            if (!IS_ADMIN_MODE) window.NexRouter.applyHashRoute();
+        });
+        if (!IS_ADMIN_MODE && window.location && window.location.hash) {
+            var initParsed = window.NexRouter.parseHash(window.location.hash);
+            if (initParsed && initParsed.handled) {
+                window.NexRouter.applyHashRoute();
+            }
+        }
+    }
+
     // Initial render if games are already in memory
     if (allGames && allGames.length > 0 && !IS_ADMIN_MODE) {
         renderAll();
+        if (window.NexRouter) window.NexRouter.tryConsumePendingProduct();
     }
     setTimeout(refreshHeaderPointsPill, 600);
 })();
@@ -35369,19 +36489,11 @@ window.NexBannerCarousel = (function () {
             if (catSec) catSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else if (act === 'filter_hot') {
             if (typeof selectMarketplaceLevel === 'function') {
-                selectedCategory = null;
-                selectedGenre = null;
-                currentFilter = 'hotselling';
-                currentPage = 1;
-                if (typeof renderAll === 'function') renderAll();
-                var pSec = document.getElementById('mpProductsSection');
-                if (pSec) pSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                selectMarketplaceLevel(null, null, { filter: 'hotselling' });
             }
         } else if (act === 'category') {
             if (typeof selectMarketplaceLevel === 'function') {
                 selectMarketplaceLevel(tgt || 'Roblox', null);
-                var pEl = document.getElementById('mpProductsSection') || document.getElementById('mpGenresSection');
-                if (pEl) pEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         } else if (act === 'open_wallet') {
             if (typeof customer !== 'undefined' && customer && customer.email && typeof showMyAccount === 'function') {
