@@ -1,0 +1,61 @@
+================================================================================
+STAGE 6 Code.gs PATCHES — Client Order ID Sync + Google Drive Receipt Promotion
+================================================================================
+Target Project: GAS Project 1BqVEL8LEg1re4npO0Nh7j1MXlWfHGNXbLc3gzsbeoYoL5OdWJgPl5vIs
+Deployment 1 ID: AKfycbxbVyH2UNLt7pkaoOjOFfShaEqtDQ1nll7YtuuMLvjd9QeHaTetj35eW6DWG25XuxK0
+DO NOT create a new deployment; update Version / Manage deployments -> Deployment 1.
+
+--------------------------------------------------------------------------------
+1. In `placeOrder(cartItems, customerData)` inside `Code.gs`:
+--------------------------------------------------------------------------------
+Where `orderId` is generated (just before writing the new row to the Orders sheet):
+Replace:
+  var orderId = 'ORD-' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyyMMdd') + '-' + ...;
+
+With:
+  var requestedOrderId = (customerData && customerData.clientOrderId)
+    ? String(customerData.clientOrderId).trim().toUpperCase()
+    : '';
+  var orderId = '';
+  if (/^ORD-\d{8}-[A-Z0-9]{3,12}$/.test(requestedOrderId)) {
+    // Check Orders sheet column A for duplicates before adopting clientOrderId
+    var existingColA = ordersSheet.getRange(1, 1, Math.max(ordersSheet.getLastRow(), 1), 1).getValues();
+    var idTaken = false;
+    for (var dupIdx = 1; dupIdx < existingColA.length; dupIdx++) {
+      if (String(existingColA[dupIdx][0] || '').trim().toUpperCase() === requestedOrderId) {
+        idTaken = true;
+        break;
+      }
+    }
+    if (!idTaken) orderId = requestedOrderId;
+  }
+  if (!orderId) {
+    orderId = 'ORD-' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyyMMdd') + '-' +
+      String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+Benefit:
+  - When a customer submits an order, the frontend generates `clientOrderId` and registers it in Supabase (`nex4up_s6_register_pending_order`) immediately.
+  - GAS adopts the exact same `orderId`, so receipt upload works instantaneously (~100 ms) via Supabase even while GAS is finishing Google Sheets archival.
+
+--------------------------------------------------------------------------------
+2. In `uploadReceipt(orderId, base64Data, fileName, receiptNum, paymentMethod)` inside `Code.gs`:
+--------------------------------------------------------------------------------
+Immediately after `DriveApp` creates the permanent receipt file (`fileUrl`) and `ordersSheet` is updated with `fileUrl` and `Awaiting Verification`:
+
+Add:
+  try {
+    if (typeof _sbChatCallRpc === 'function' && fileUrl) {
+      _sbChatCallRpc('nex4up_s6_service_promote_receipt_to_drive', {
+        p_order_id: String(orderId || '').trim(),
+        p_drive_url: String(fileUrl || '').trim(),
+        p_receipt_number: String(receiptNum || '').trim()
+      });
+    }
+  } catch (promoErr) {
+    Logger.log('uploadReceipt Supabase Drive promotion note: ' + promoErr);
+  }
+
+Benefit:
+  - Google Drive stores the permanent full receipt archive.
+  - Supabase receives the permanent Drive URL and deletes the temporary compressed image payload from `public.nex4up_temp_receipts`, keeping Supabase Storage / database usage tiny long-term.
