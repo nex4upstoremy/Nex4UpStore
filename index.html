@@ -16665,17 +16665,22 @@ window.NexAsyncBtn = (function() {
                 });
             }
 
-            function submitPaymentReceiptFast(orderId, emailOpt, receiptNumberOpt, dataUrl, paymentMethodOpt) {
+            function submitPaymentReceiptFast(orderId, emailOpt, receiptNumberOpt, dataUrl, paymentMethodOpt, extraOpt) {
                 var cleanOid = String(orderId || '').trim().toUpperCase();
                 var cleanEmail = window.NexSbChat ? window.NexSbChat.cleanEmail(emailOpt || '') : String(emailOpt || '').trim().toLowerCase();
+                var ex = (extraOpt && typeof extraOpt === 'object') ? extraOpt : {};
                 if (!cleanOid || !dataUrl) return Promise.resolve({ ok: false, error: 'missing_args' });
-                return window.NexSbChat.sbRpc('nex4up_s6_submit_payment_receipt', {
+                var rpcParams = {
                     p_order_id: cleanOid,
                     p_email: cleanEmail,
                     p_receipt_number: String(receiptNumberOpt || '').trim(),
                     p_temp_data_url: String(dataUrl || ''),
                     p_payment_method: String(paymentMethodOpt || '').trim()
-                }).then(function(r) {
+                };
+                if (ex.idempotencyKey) rpcParams.p_idempotency_key = String(ex.idempotencyKey);
+                if (typeof ex.fallbackAmount === 'number' && !isNaN(ex.fallbackAmount)) rpcParams.p_fallback_amount = ex.fallbackAmount;
+                if (ex.fallbackItems) rpcParams.p_fallback_items = String(ex.fallbackItems);
+                return window.NexSbChat.sbRpc('nex4up_s6_submit_payment_receipt', rpcParams).then(function(r) {
                     if (r && r.ok && r.success) {
                         return r;
                     }
@@ -16836,6 +16841,7 @@ window.NexAsyncBtn = (function() {
             return {
                 fetchStorefrontCache: fetchStorefrontCache,
                 ensureStage2Seeded: ensureStage2Seeded,
+                markStage2Seeded: markSeeded,
                 trackOrderByIdFast: trackOrderByIdFast,
                 registerPendingOrderFast: registerPendingOrderFast,
                 validateOrderForReceiptFast: validateOrderForReceiptFast,
@@ -18218,7 +18224,189 @@ window.NexAsyncBtn = (function() {
                 fetchCustomerStateFast: fetchCustomerStateFast,
                 toggleWishlistFast: toggleWishlistFast,
                 invalidateCustomerState: invalidateCustomerState,
+                seedCustomerState: function(email, stateObj) {
+                    var em = cleanEm(email);
+                    if (!em || !stateObj) return;
+                    _custStateCache = {
+                        email: em,
+                        state: Object.assign({ ok: true, found: true }, stateObj),
+                        fetchedAt: Date.now()
+                    };
+                },
                 handleLiveCustomerStateEvent: handleLiveCustomerStateEvent
+            };
+        })();
+
+        // ================================================================
+        // ⚡ STAGE 7 PHASE 2: SUPABASE CUSTOMER AUTH & PROFILE CUTOVER
+        // ================================================================
+        window.NEX_AUTH_PROVIDER = window.NEX_AUTH_PROVIDER || 'supabase';
+        window.NexSbAuth = (function() {
+            function isEnabled() {
+                return window.NEX_AUTH_PROVIDER !== 'gas' && !!(window.NexSbChat && typeof window.NexSbChat.sbRpc === 'function');
+            }
+
+            function cleanEm(em) {
+                return window.NexSbChat && typeof window.NexSbChat.cleanEmail === 'function'
+                    ? window.NexSbChat.cleanEmail(em)
+                    : String(em || '').trim().toLowerCase();
+            }
+
+            function markAllBootstrapsSeeded(email, chatToken, stateObj) {
+                var em = cleanEm(email);
+                if (!em) return;
+                if (chatToken && window.NexSbChat && typeof window.NexSbChat.saveCachedToken === 'function') {
+                    window.NexSbChat.saveCachedToken(em, chatToken);
+                }
+                if (window.NexSbStage2 && typeof window.NexSbStage2.markStage2Seeded === 'function') {
+                    window.NexSbStage2.markStage2Seeded(em);
+                }
+                try {
+                    var s2 = JSON.parse(localStorage.getItem('nex4up_sb_s2_seeded_v1') || '{}') || {};
+                    s2[em] = Date.now();
+                    localStorage.setItem('nex4up_sb_s2_seeded_v1', JSON.stringify(s2));
+                } catch (_) {}
+                try {
+                    var s3 = JSON.parse(localStorage.getItem('nex4up_sb_s3_seeded_v1') || '{}') || {};
+                    s3[em] = Date.now();
+                    localStorage.setItem('nex4up_sb_s3_seeded_v1', JSON.stringify(s3));
+                } catch (_) {}
+                if (stateObj && window.NexSbStage5 && typeof window.NexSbStage5.seedCustomerState === 'function') {
+                    window.NexSbStage5.seedCustomerState(em, stateObj);
+                }
+            }
+
+            function resolveToken(emailOpt) {
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em || !window.NexSbChat) return Promise.resolve('');
+                var tok = typeof window.NexSbChat.getCachedToken === 'function' ? window.NexSbChat.getCachedToken(em) : '';
+                if (tok) return Promise.resolve(tok);
+                if (typeof customer !== 'undefined' && customer && customer.sessionToken && /^[a-f0-9]{48,80}$/i.test(String(customer.sessionToken))) {
+                    return Promise.resolve(String(customer.sessionToken));
+                }
+                if (window.NexSbStage2 && typeof window.NexSbStage2.ensureStage2Seeded === 'function') {
+                    return window.NexSbStage2.ensureStage2Seeded(false).then(function(tr) {
+                        return (tr && tr.ok && tr.chatToken) ? String(tr.chatToken) : '';
+                    }).catch(function() { return ''; });
+                }
+                return Promise.resolve('');
+            }
+
+            function callAuthedRpc(rpcName, email, buildParams) {
+                var em = cleanEm(email);
+                if (!isEnabled() || !em) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                return resolveToken(em).then(function(tok) {
+                    if (!tok) return { ok: false, error: 'rpc_unavailable' };
+                    return window.NexSbChat.sbRpc(rpcName, buildParams(em, tok)).then(function(res) {
+                        if (res && res.error === 'invalid_token' && window.NexSbChat.clearCachedToken) {
+                            window.NexSbChat.clearCachedToken(em);
+                        }
+                        return res || { ok: false, error: 'rpc_unavailable' };
+                    }).catch(function() {
+                        return { ok: false, error: 'rpc_unavailable' };
+                    });
+                });
+            }
+
+            function loginCustomer(identifier, password) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                return window.NexSbChat.sbRpc('nex4up_s7_customer_login', {
+                    p_identifier: String(identifier || '').trim(),
+                    p_password: String(password || '')
+                }).then(function(r) {
+                    if (r && r.ok && r.success && r.customer) {
+                        var tok = String(r.chatToken || r.customer.chatToken || '');
+                        markAllBootstrapsSeeded(r.customer.email, tok, r.state);
+                        if (tok && typeof window.NexSbChat.connectRealtime === 'function') {
+                            try { window.NexSbChat.connectRealtime(r.customer.email, tok); } catch (_) {}
+                        }
+                    }
+                    return r || { ok: false, error: 'rpc_unavailable' };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
+            function updatePassword(email, currentPassword, newPassword) {
+                return callAuthedRpc('nex4up_s7_update_customer_password', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_current_password: String(currentPassword || ''),
+                        p_new_password: String(newPassword || '')
+                    };
+                }).then(function(r) {
+                    if (r && r.ok && r.success && (r.chatToken || r.sessionToken)) {
+                        markAllBootstrapsSeeded(email, r.chatToken || r.sessionToken, null);
+                    }
+                    return r;
+                });
+            }
+
+            function updateProfile(email, name, phone, profileImage) {
+                return callAuthedRpc('nex4up_s7_update_customer_profile', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_name: String(name || '').trim(),
+                        p_phone: String(phone || '').trim(),
+                        p_profile_image: (profileImage === null || profileImage === undefined) ? null : String(profileImage)
+                    };
+                });
+            }
+
+            function updatePrivacy(email, privacyMode, showSocialHandles) {
+                return callAuthedRpc('nex4up_s7_update_privacy_settings', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_privacy_mode: String(privacyMode || 'public'),
+                        p_show_social_handles: (showSocialHandles !== false)
+                    };
+                });
+            }
+
+            function updateGamerProfile(email, payload) {
+                return callAuthedRpc('nex4up_s7_update_gamer_profile', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_payload: payload || {}
+                    };
+                });
+            }
+
+            function saveGamingAccounts(email, payload) {
+                return callAuthedRpc('nex4up_s7_save_gaming_accounts', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_payload: payload || {}
+                    };
+                });
+            }
+
+            function equipFrame(email, frameId) {
+                return callAuthedRpc('nex4up_s7_equip_profile_frame', email, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_frame_id: String(frameId || 'frame_default')
+                    };
+                });
+            }
+
+            return {
+                isEnabled: isEnabled,
+                markAllBootstrapsSeeded: markAllBootstrapsSeeded,
+                resolveToken: resolveToken,
+                loginCustomer: loginCustomer,
+                updatePassword: updatePassword,
+                updateProfile: updateProfile,
+                updatePrivacy: updatePrivacy,
+                updateGamerProfile: updateGamerProfile,
+                saveGamingAccounts: saveGamingAccounts,
+                equipFrame: equipFrame
             };
         })();
                 // ================================================================
@@ -22128,8 +22316,10 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             var reader = new FileReader();
             reader.onload = function(ev) {
                 var rawDataUrl = ev.target.result;
-                var isImage = file.type.indexOf('image/') === 0;
-                // Auto-compress mobile receipt photos/screenshots (>450KB or >65KB) preserving sharp transaction numbers
+                var fileNameStr = String(file.name || '');
+                var isPdf = (file.type === 'application/pdf') || /\.pdf$/i.test(fileNameStr) || rawDataUrl.indexOf('data:application/pdf') === 0;
+                var isImage = !isPdf && ((file.type && file.type.indexOf('image/') === 0) || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(fileNameStr) || rawDataUrl.indexOf('data:image/') === 0);
+                // Auto-compress mobile receipt photos/screenshots (>65KB or >90K chars) across 5 adaptive passes
                 var needsCompression = isImage && (file.size > 450 * 1024 || file.size > 65 * 1024 || rawDataUrl.length > 90000);
                 if (needsCompression) {
                     var imgEl = new Image();
@@ -22153,14 +22343,17 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                                 return canvas.toDataURL('image/jpeg', quality);
                             };
 
-                            var compressed = encodeScaled(1100, 0.74);
-                            if (compressed.length > 210000) {
-                                var secondPass = encodeScaled(980, 0.60);
-                                if (secondPass.length < compressed.length) compressed = secondPass;
-                            }
-                            if (compressed.length > 310000) {
-                                var thirdPass = encodeScaled(840, 0.50);
-                                if (thirdPass.length < compressed.length) compressed = thirdPass;
+                            var passes = [
+                                [1100, 0.74],
+                                [980, 0.62],
+                                [860, 0.52],
+                                [740, 0.44],
+                                [640, 0.38]
+                            ];
+                            var compressed = encodeScaled(passes[0][0], passes[0][1]);
+                            for (var pi = 1; pi < passes.length && compressed.length > 280000; pi++) {
+                                var nextPass = encodeScaled(passes[pi][0], passes[pi][1]);
+                                if (nextPass && nextPass.length < compressed.length) compressed = nextPass;
                             }
                             var finalDataUrl = (compressed && compressed.indexOf('data:image/') === 0 && compressed.length < rawDataUrl.length)
                                 ? compressed
@@ -22222,10 +22415,27 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             }
             _setReceiptUploadStage('Checking order...', 'loading');
 
-            var email = (customer && customer.email) ? customer.email : '';
             var targetOid = currentQROrderId;
             var receiptDataCopy = pendingReceiptDataUrl;
             var receiptNameCopy = pendingReceiptFileName;
+            var matchedPending = null;
+            try {
+                var pList = (typeof getPendingPaymentSessions === 'function') ? getPendingPaymentSessions() : [];
+                for (var pmIdx = 0; pmIdx < pList.length; pmIdx++) {
+                    if (pList[pmIdx] && String(pList[pmIdx].orderId || '').trim().toUpperCase() === String(targetOid || '').trim().toUpperCase()) {
+                        matchedPending = pList[pmIdx];
+                        break;
+                    }
+                }
+            } catch (_) {}
+            var chkEmailEl = document.getElementById('checkoutEmail');
+            var email = (matchedPending && matchedPending.email)
+                ? String(matchedPending.email).trim()
+                : ((customer && customer.email) ? customer.email : (chkEmailEl ? chkEmailEl.value.trim() : ''));
+            var fbAmount = (typeof currentQRAmount === 'number' && currentQRAmount > 0)
+                ? currentQRAmount
+                : ((matchedPending && matchedPending.amount) ? Number(matchedPending.amount) : 0);
+            var fbItems = (matchedPending && matchedPending.summary) ? String(matchedPending.summary) : '';
 
             function generateRefNum() {
                 var kl = new Date(Date.now() + (8 * 60 * 60 * 1000));
@@ -22284,7 +22494,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                                 return;
                             }
                             if (result && result.success) {
-                                finishReceiptUi(result.receiptNumber, result.receiptUrl || '', false);
+                                finishReceiptUi(result.receiptNumber || fixedRefNum, result.receiptUrl || '', false);
                             } else {
                                 window._receiptUploadWaitingOrActive = false;
                                 window._receiptSubmitLock = false;
@@ -22303,25 +22513,26 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                             if (btn) { btn.disabled = false; btn.innerHTML = originalText; }
                             showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'uploadReceipt') : 'Could not upload receipt right now.');
                         })
-                        .uploadReceipt(resolvedOid, email, receiptNameCopy, receiptDataCopy);
+                        .uploadReceipt(resolvedOid, email, receiptNameCopy, receiptDataCopy, fixedRefNum || '');
                 });
             }
 
+            var isFastMime = (receiptDataCopy.indexOf('data:image/') === 0) || (receiptDataCopy.indexOf('data:application/pdf;base64,') === 0);
             var canUseFastSupabase = !!(
                 window.NexSbStage2 &&
                 typeof window.NexSbStage2.submitPaymentReceiptFast === 'function' &&
-                receiptDataCopy.indexOf('data:image/') === 0 &&
-                receiptDataCopy.length <= 355000
+                isFastMime &&
+                receiptDataCopy.length <= 1480000
             );
 
+            var refToSave = generateRefNum();
             if (!canUseFastSupabase) {
                 _setReceiptUploadStage('Uploading receipt...', 'loading');
                 if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
-                uploadAndArchiveViaGas(false, '');
+                uploadAndArchiveViaGas(false, refToSave);
                 return;
             }
 
-            var refToSave = generateRefNum();
             _setReceiptUploadStage('Uploading receipt...', 'loading');
             if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
 
@@ -22342,7 +22553,12 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 _setReceiptUploadStage('Saving payment information...', 'loading');
                 if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving payment information...';
 
-                window.NexSbStage2.submitPaymentReceiptFast(targetOid, email, refToSave, receiptDataCopy, currentQRMethodLabel).then(function(sbRes) {
+                var idemKey = targetOid + ':' + refToSave;
+                window.NexSbStage2.submitPaymentReceiptFast(targetOid, email, refToSave, receiptDataCopy, currentQRMethodLabel, {
+                    idempotencyKey: idemKey,
+                    fallbackAmount: fbAmount,
+                    fallbackItems: fbItems
+                }).then(function(sbRes) {
                     if (sbRes && sbRes.ok && sbRes.success) {
                         var finalRef = sbRes.receiptNumber || refToSave;
                         finishReceiptUi(finalRef, sbRes.receiptUrl || receiptDataCopy, false);
@@ -22359,10 +22575,26 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                         showToast(sbRes.message || 'Order already processed.');
                         return;
                     }
-                    // Fallback transparently to GAS if order not yet in Supabase or Stage 6 SQL not applied yet
+                    var errStr = sbRes && sbRes.error ? String(sbRes.error) : '';
+                    var isNetworkOrTransient = !sbRes || errStr === 'rpc_unavailable' || errStr === 'network_error' || errStr === 'bad_json' || /abort|network|fetch|timeout|blip|failed/i.test(errStr);
+                    if (isNetworkOrTransient && typeof window.NexSbStage2.validateOrderForReceiptFast === 'function') {
+                        window.NexSbStage2.validateOrderForReceiptFast(targetOid, email).then(function(recheckRes) {
+                            if (recheckRes && recheckRes.ok && recheckRes.hasReceipt) {
+                                var committedRef = recheckRes.receiptNumber || refToSave;
+                                finishReceiptUi(committedRef, recheckRes.receiptUrl || receiptDataCopy, false);
+                                uploadAndArchiveViaGas(true, committedRef);
+                                return;
+                            }
+                            _setReceiptUploadStage('Uploading receipt...', 'loading');
+                            if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
+                            uploadAndArchiveViaGas(false, refToSave);
+                        });
+                        return;
+                    }
+                    // Fallback transparently to GAS if Supabase rejected due to size/format or unavailable
                     _setReceiptUploadStage('Uploading receipt...', 'loading');
                     if (btn) btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading receipt...';
-                    uploadAndArchiveViaGas(false, '');
+                    uploadAndArchiveViaGas(false, refToSave);
                 });
             });
         }
@@ -22516,52 +22748,89 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
 
             loginError.textContent = 'Logging in...';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (!result) {
-                        loginError.textContent = 'Server returned an empty response. Please try again.';
+            function applyCustomerLoginSuccess(result) {
+                customer = result.customer;
+
+                // ✅ Hide the banner
+                var banner = document.getElementById('referralBanner');
+                if (banner) banner.style.display = 'none';
+
+                try {
+                    localStorage.setItem('nex4up_customer', JSON.stringify(customer));
+                } catch (e) {}
+                loginOverlay.classList.remove('open');
+                loginForm.reset();
+                loginError.textContent = '';
+                // ✅ Reset sub-text back to default
+                var sub = loginOverlay.querySelector('.sub');
+                if (sub) sub.textContent = 'Welcome back! Log in to your account.';
+                updateProfileDropdown();
+                if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap();
+                if (window.NexSbChat) setTimeout(function() { window.NexSbChat.primeLoggedInSession(); }, 1000);
+                setTimeout(refreshPendingBadge, 400);
+                showToast('Welcome back, ' + (customer.name || customer.email) + '!');
+                loadWishlistIds();
+                renderPaginatedGrid();
+                if (myAccountSection.classList.contains('visible')) {
+                    loadMyAccount();
+                    loadMyOrders();
+                    loadReferralData();
+                }
+                // ✅ Auto-reopen checkout if cart has items
+                if (cart.length > 0) {
+                    setTimeout(function() { checkoutBtn.click(); }, 400);
+                }
+            }
+
+            function loginViaGas(backgroundOnly) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                    if (!backgroundOnly) loginError.textContent = 'Unable to sign in right now. Please try again.';
+                    return;
+                }
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (backgroundOnly) {
+                            if (result && result.success && result.customer && result.customer.sessionToken && customer && String(customer.email || '').toLowerCase() === String(result.customer.email || '').toLowerCase()) {
+                                customer.sessionToken = result.customer.sessionToken;
+                                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
+                            }
+                            return;
+                        }
+                        if (!result) {
+                            loginError.textContent = 'Server returned an empty response. Please try again.';
+                            return;
+                        }
+                        if (result.success) {
+                            applyCustomerLoginSuccess(result);
+                        } else {
+                            loginError.textContent = result.message || 'Login failed.';
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        if (backgroundOnly) return;
+                        loginError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'loginCustomer') : 'Unable to sign in right now. Please try again.';
+                    })
+                    .loginCustomer(identifier, password);
+            }
+
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                window.NexSbAuth.loginCustomer(identifier, password).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                        applyCustomerLoginSuccess(sbRes);
+                        // Refresh legacy GAS session token asynchronously for remaining GAS actions (rewards/checkout)
+                        loginViaGas(true);
                         return;
                     }
-if (result.success) {
-    customer = result.customer;
-    
-    // ✅ Hide the banner
-    var banner = document.getElementById('referralBanner');
-    if (banner) banner.style.display = 'none';
-    
-    try {
-                            localStorage.setItem('nex4up_customer', JSON.stringify(customer));
-                        } catch (e) {}
-loginOverlay.classList.remove('open');
-loginForm.reset();
-loginError.textContent = '';
-// ✅ Reset sub-text back to default
-var sub = loginOverlay.querySelector('.sub');
-if (sub) sub.textContent = 'Welcome back! Log in to your account.';
-    updateProfileDropdown();
-    if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap();
-    if (window.NexSbChat) setTimeout(function() { window.NexSbChat.primeLoggedInSession(); }, 1000);
-    setTimeout(refreshPendingBadge, 400);
-    showToast('Welcome back, ' + (customer.name || customer.email) + '!');
-    loadWishlistIds();
-    renderPaginatedGrid();
-if (myAccountSection.classList.contains('visible')) {
-    loadMyAccount();
-    loadMyOrders();
-    loadReferralData();
-}
-// ✅ Auto-reopen checkout if cart has items
-if (cart.length > 0) {
-    setTimeout(function() { checkoutBtn.click(); }, 400);
-}
-                    } else {
-                        loginError.textContent = result.message || 'Login failed.';
+                    if (sbRes && (sbRes.error === 'invalid_credentials' || sbRes.error === 'rate_limited' || sbRes.error === 'missing_credentials')) {
+                        loginError.textContent = sbRes.message || 'Invalid email or password.';
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
-                    loginError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'loginCustomer') : 'Unable to sign in right now. Please try again.';
-                })
-                .loginCustomer(identifier, password);
+                    loginViaGas(false);
+                });
+                return;
+            }
+
+            loginViaGas(false);
         });
 
         // ================================================================
@@ -24397,17 +24666,21 @@ function loadOrders() {
                             '<span style="font-size:11px; color:#8aa1c0;">No receipt needed &bull; <a href="https://sociabuzz.com/nex4up/tribe" target="_blank" rel="noopener noreferrer" style="color:#f7d875;">SociaBuzz</a></span>' +
                         '</div></td>';
                 } else if (receiptUrl) {
+                    var isDataPdf = receiptUrl.indexOf('data:application/pdf') === 0;
                     var isDataImg = receiptUrl.indexOf('data:image/') === 0;
                     var isDriveImg = receiptUrl.indexOf('drive.google.com') !== -1 || receiptUrl.indexOf('lh3.googleusercontent.com') !== -1;
                     var isImage = isDataImg || isDriveImg || receiptUrl.match(/\.(jpeg|jpg|gif|png|webp)(\?|$)/i) != null;
-                    if (isImage && !receiptUrl.match(/\.pdf(\?|$)/i)) {
-                        var safeEscUrl = escapeApprovalHtml(receiptUrl);
-                        var safeEscNum = escapeApprovalHtml(receiptNum || orderId);
-                        html2 += '<td><button type="button" class="approval-receipt-preview-btn" data-url="' + safeEscUrl + '" data-oid="' + escapeApprovalHtml(orderId) + '" data-ref="' + safeEscNum + '" title="Click to view full receipt" style="background:none;border:none;padding:0;cursor:pointer;">' +
+                    var safeEscUrl = escapeApprovalHtml(receiptUrl);
+                    var safeEscOid = escapeApprovalHtml(orderId);
+                    var safeEscNum = escapeApprovalHtml(receiptNum || orderId);
+                    if (isImage && !isDataPdf && !receiptUrl.match(/\.pdf(\?|$)/i)) {
+                        html2 += '<td><button type="button" class="approval-receipt-preview-btn" data-url="' + safeEscUrl + '" data-oid="' + safeEscOid + '" data-ref="' + safeEscNum + '" title="Click to view full receipt" style="background:none;border:none;padding:0;cursor:pointer;">' +
                                  '<img src="' + safeEscUrl + '" loading="lazy" style="width:60px; height:45px; object-fit:cover; border-radius:6px; border:1px solid #2a3a52; transition:transform 0.2s;" onmouseover="this.style.transform=\'scale(1.1)\'" onmouseout="this.style.transform=\'scale(1)\'" />' +
                                  '</button></td>';
+                    } else if (isDataPdf) {
+                        html2 += '<td><button type="button" class="approval-receipt-preview-btn" data-url="' + safeEscUrl + '" data-oid="' + safeEscOid + '" data-ref="' + safeEscNum + '" title="Click to preview PDF receipt" style="background:rgba(247,216,117,0.12);border:1px solid rgba(247,216,117,0.35);color:#f7d875;padding:6px 10px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><i class="fas fa-file-pdf" style="font-size:16px;"></i> View PDF</button></td>';
                     } else {
-                        html2 += '<td><a href="' + escapeApprovalHtml(receiptUrl) + '" target="_blank" style="color:#f7d875; font-weight:600; display:flex; align-items:center; gap:6px;"><i class="fas fa-file-pdf" style="font-size:18px;"></i> View PDF</a></td>';
+                        html2 += '<td><a href="' + safeEscUrl + '" target="_blank" style="color:#f7d875; font-weight:600; display:flex; align-items:center; gap:6px;"><i class="fas fa-file-pdf" style="font-size:18px;"></i> View PDF</a></td>';
                     }
                 } else {
                     html2 += '<td><span style="color:#ff6b6b; font-size:12px; font-weight:600; background:rgba(255,107,107,0.1); padding:4px 8px; border-radius:20px; border:1px solid rgba(255,107,107,0.3); white-space:nowrap;"><i class="fas fa-exclamation-circle"></i> No Receipt</span></td>';
@@ -24475,21 +24748,57 @@ function loadOrders() {
             ov.id = 'nexAdminReceiptLightbox';
             ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(6,10,18,0.88);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;';
             var isExternal = url.indexOf('http://') === 0 || url.indexOf('https://') === 0;
+            var isDataPdf = url.indexOf('data:application/pdf') === 0;
+            var isPdf = isDataPdf || /\.pdf(\?|$)/i.test(url);
+            var blobUrl = '';
+            var viewUrl = url;
+            if (isDataPdf) {
+                try {
+                    var b64Idx = url.indexOf('base64,');
+                    var b64Str = b64Idx !== -1 ? url.slice(b64Idx + 7) : '';
+                    var binStr = atob(b64Str);
+                    var bytes = new Uint8Array(binStr.length);
+                    for (var bi = 0; bi < binStr.length; bi++) {
+                        bytes[bi] = binStr.charCodeAt(bi);
+                    }
+                    var pdfBlob = new Blob([bytes], { type: 'application/pdf' });
+                    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                        blobUrl = URL.createObjectURL(pdfBlob);
+                        viewUrl = blobUrl;
+                    }
+                } catch (_) {}
+            }
+            var escView = escapeApprovalHtml(viewUrl);
+            var dlName = escapeApprovalHtml((orderId || 'receipt') + '.pdf');
+            var headerBadgeOrLink = isPdf
+                ? '<a href="' + escView + '" target="_blank" rel="noopener noreferrer" download="' + dlName + '" style="font-size:12px;color:#38bdf8;text-decoration:none;padding:5px 10px;border:1px solid rgba(56,189,248,0.35);border-radius:8px;">Open / Download PDF</a>'
+                : (isExternal
+                    ? '<a href="' + escView + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#38bdf8;text-decoration:none;padding:5px 10px;border:1px solid rgba(56,189,248,0.35);border-radius:8px;">Open Original</a>'
+                    : '<span style="font-size:11px;color:#4ade80;padding:4px 8px;border:1px solid rgba(74,222,128,0.3);border-radius:8px;">Compressed Fast Preview</span>');
+            var bodyMarkup = isPdf
+                ? '<iframe src="' + escView + '" title="PDF Receipt Preview" style="width:100%;height:72vh;border:none;border-radius:8px;background:#fff;"></iframe>'
+                : '<img src="' + escView + '" alt="Payment Receipt" style="max-width:100%;max-height:76vh;object-fit:contain;border-radius:8px;" />';
             ov.innerHTML =
-                '<div style="background:#121821;border:1px solid #2a3a52;border-radius:16px;max-width:680px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.6);">' +
+                '<div style="background:#121821;border:1px solid #2a3a52;border-radius:16px;max-width:' + (isPdf ? '820px' : '680px') + ';width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.6);">' +
                     '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1e2a3a;">' +
                         '<div style="font-size:13.5px;font-weight:700;color:#e8edf5;">Receipt: <span style="color:#f7d875;">' + escapeApprovalHtml(orderId || '') + '</span>' + (refNum ? ' <small style="color:#8aa1c0;">(' + escapeApprovalHtml(refNum) + ')</small>' : '') + '</div>' +
                         '<div style="display:flex;align-items:center;gap:8px;">' +
-                            (isExternal ? '<a href="' + escapeApprovalHtml(url) + '" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#38bdf8;text-decoration:none;padding:5px 10px;border:1px solid rgba(56,189,248,0.35);border-radius:8px;">Open Original</a>' : '<span style="font-size:11px;color:#4ade80;padding:4px 8px;border:1px solid rgba(74,222,128,0.3);border-radius:8px;">Compressed Fast Preview</span>') +
+                            headerBadgeOrLink +
                             '<button type="button" id="nexReceiptLbClose" style="background:none;border:none;color:#8aa1c0;font-size:20px;cursor:pointer;padding:2px 6px;">&times;</button>' +
                         '</div>' +
                     '</div>' +
                     '<div style="padding:14px;overflow:auto;display:flex;justify-content:center;align-items:center;background:#0b0e14;">' +
-                        '<img src="' + escapeApprovalHtml(url) + '" alt="Payment Receipt" style="max-width:100%;max-height:76vh;object-fit:contain;border-radius:8px;" />' +
+                        bodyMarkup +
                     '</div>' +
                 '</div>';
             document.body.appendChild(ov);
-            var closeLb = function() { if (ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+            var closeLb = function() {
+                if (blobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                    try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+                    blobUrl = '';
+                }
+                if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+            };
             var closeBtn = document.getElementById('nexReceiptLbClose');
             if (closeBtn) closeBtn.addEventListener('click', closeLb);
             ov.addEventListener('click', function(e) { if (e.target === ov) closeLb(); });
@@ -26676,37 +26985,77 @@ function submitInlineReview() {
             profileUpdateMessage.textContent = 'Saving...';
             profileUpdateMessage.style.color = '#f7d875';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result.success) {
-                        var finalImgUrl = result.profileImage || profileImage;
-                        customer.name = name;
-                        customer.phone = phone;
-                        customer.profileImage = finalImgUrl;
-                        editProfileImageUrl.value = finalImgUrl;
-                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
-                        if (typeof window.nex2_save_gamer_profile === 'function') {
-                            window.nex2_save_gamer_profile(function() {
+            function applyProfileUpdateSuccess(result) {
+                var finalImgUrl = (result && result.profileImage) ? result.profileImage : profileImage;
+                customer.name = name;
+                customer.phone = phone;
+                customer.profileImage = finalImgUrl;
+                editProfileImageUrl.value = finalImgUrl;
+                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
+                if (typeof window.nex2_save_gamer_profile === 'function') {
+                    window.nex2_save_gamer_profile(function() {
+                        loadMyAccount();
+                        updateProfileDropdown();
+                    });
+                } else {
+                    loadMyAccount();
+                    updateProfileDropdown();
+                }
+                profileUpdateMessage.textContent = '✅ Profile updated successfully!';
+                profileUpdateMessage.style.color = '#4caf50';
+                showToast('Profile updated!');
+            }
+
+            function saveProfileViaGas(backgroundOnly) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (backgroundOnly) {
+                            if (result && result.success && result.profileImage && result.profileImage.indexOf('https://') === 0 && customer) {
+                                customer.profileImage = result.profileImage;
+                                editProfileImageUrl.value = result.profileImage;
+                                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
                                 loadMyAccount();
                                 updateProfileDropdown();
-                            });
-                        } else {
-                            loadMyAccount();
-                            updateProfileDropdown();
+                                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                                    window.NexSbAuth.updateProfile(customer.email, name, phone, result.profileImage);
+                                }
+                            }
+                            return;
                         }
-                        profileUpdateMessage.textContent = '✅ Profile updated successfully!';
-                        profileUpdateMessage.style.color = '#4caf50';
-                        showToast('Profile updated!');
-                    } else {
-                        profileUpdateMessage.textContent = result.message || 'Error updating profile.';
-                        profileUpdateMessage.style.color = '#ff6b6b';
+                        if (result && result.success) {
+                            applyProfileUpdateSuccess(result);
+                        } else {
+                            profileUpdateMessage.textContent = (result && result.message) || 'Error updating profile.';
+                            profileUpdateMessage.style.color = '#ff6b6b';
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        if (backgroundOnly) return;
+                        profileUpdateMessage.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerProfile') : 'Could not save profile right now.';
+                        profileUpdateMessage.style.color = '#E56B70';
+                    })
+                    .updateCustomerProfile(customer.email, name, phone, profileImage);
+            }
+
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                window.NexSbAuth.updateProfile(customer.email, name, phone, profileImage).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        applyProfileUpdateSuccess(sbRes);
+                        saveProfileViaGas(true);
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
-                    profileUpdateMessage.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerProfile') : 'Could not save profile right now.';
-                    profileUpdateMessage.style.color = '#E56B70';
-                })
-                .updateCustomerProfile(customer.email, name, phone, profileImage);
+                    if (sbRes && (sbRes.error === 'name_required' || sbRes.error === 'invalid_avatar' || sbRes.error === 'rate_limited')) {
+                        profileUpdateMessage.textContent = sbRes.message || 'Error updating profile.';
+                        profileUpdateMessage.style.color = '#ff6b6b';
+                        return;
+                    }
+                    saveProfileViaGas(false);
+                });
+                return;
+            }
+
+            saveProfileViaGas(false);
         });
 
         // ================================================================
@@ -26780,13 +27129,49 @@ function submitInlineReview() {
                     })
                     .resetOrChangePasswordWithOtp(customer.email, otpCode, newP);
             } else {
-                google.script.run
-                    .withSuccessHandler(onPwdDone)
-                    .withFailureHandler(function(err) {
-                        pwdError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerPassword') : 'Could not update password right now.';
-                        pwdError.style.color = '#E56B70';
-                    })
-                    .updateCustomerPassword(customer.email, current, newP);
+                var pwdViaGas = function(backgroundOnly) {
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                        if (!backgroundOnly) {
+                            pwdError.textContent = 'Could not update password right now.';
+                            pwdError.style.color = '#E56B70';
+                        }
+                        return;
+                    }
+                    google.script.run
+                        .withSuccessHandler(function(gRes) {
+                            if (backgroundOnly) {
+                                if (gRes && gRes.success && gRes.sessionToken && customer) {
+                                    customer.sessionToken = gRes.sessionToken;
+                                    try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                                }
+                                return;
+                            }
+                            onPwdDone(gRes);
+                        })
+                        .withFailureHandler(function(err) {
+                            if (backgroundOnly) return;
+                            pwdError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerPassword') : 'Could not update password right now.';
+                            pwdError.style.color = '#E56B70';
+                        })
+                        .updateCustomerPassword(customer.email, current, newP);
+                };
+                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                    window.NexSbAuth.updatePassword(customer.email, current, newP).then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.success) {
+                            onPwdDone(sbRes);
+                            pwdViaGas(true);
+                            return;
+                        }
+                        if (sbRes && (sbRes.error === 'invalid_current_password' || sbRes.error === 'rate_limited' || sbRes.error === 'weak_password')) {
+                            pwdError.textContent = sbRes.message || 'Error updating password.';
+                            pwdError.style.color = '#ff6b6b';
+                            return;
+                        }
+                        pwdViaGas(false);
+                    });
+                    return;
+                }
+                pwdViaGas(false);
             }
         });
 
@@ -33738,19 +34123,42 @@ window.renderNexVipBanner = function (pts) {
             favoriteGames: favGames,
             publicProfile: !(document.getElementById('editPublicProfile') && document.getElementById('editPublicProfile').checked === false)
         };
-        google.script.run
-            .withSuccessHandler(function(res) {
-                if (res && res.success && res.customer) {
-                    res.customer.sessionToken = customer.sessionToken;
-                    customer = Object.assign({}, customer, res.customer);
+        var saveGamerViaGas = function(backgroundOnly) {
+            if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                if (!backgroundOnly && doneCb) doneCb();
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (backgroundOnly) return;
+                    if (res && res.success && res.customer) {
+                        res.customer.sessionToken = customer.sessionToken;
+                        customer = Object.assign({}, customer, res.customer);
+                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
+                        if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
+                        loadNex4Up2Bootstrap({ refreshSocial: true });
+                    }
+                    if (doneCb) doneCb();
+                })
+                .withFailureHandler(function() { if (!backgroundOnly && doneCb) doneCb(); })
+                .updateGamerProfile(customer.email, payload, customer.sessionToken);
+        };
+        if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+            window.NexSbAuth.updateGamerProfile(customer.email, payload).then(function(sbRes) {
+                if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                    var prevTok = customer.sessionToken;
+                    customer = Object.assign({}, customer, sbRes.customer);
+                    if (prevTok) customer.sessionToken = prevTok;
                     try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (e) {}
-                    if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
-                    loadNex4Up2Bootstrap({ refreshSocial: true });
+                    if (doneCb) doneCb();
+                    saveGamerViaGas(true);
+                    return;
                 }
-                if (doneCb) doneCb();
-            })
-            .withFailureHandler(function() { if (doneCb) doneCb(); })
-            .updateGamerProfile(customer.email, payload, customer.sessionToken);
+                saveGamerViaGas(false);
+            });
+            return;
+        }
+        saveGamerViaGas(false);
     };
 
     var NEX2_FALLBACK_FAQS = [
@@ -34496,18 +34904,40 @@ window.renderNexVipBanner = function (pts) {
                 pubgUserId: (document.getElementById('nex2GaPubgId') && document.getElementById('nex2GaPubgId').value.trim()) || '',
                 pubgNickname: (document.getElementById('nex2GaPubgNick') && document.getElementById('nex2GaPubgNick').value.trim()) || ''
             };
-            google.script.run.withSuccessHandler(function(r) {
-                if (r && r.success && r.customer) {
-                    r.customer.sessionToken = customer.sessionToken;
-                    customer = Object.assign({}, customer, r.customer);
-                    try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                    sync_account_sidebar_and_gaming_panel();
-                    sync_profile_form_fields();
-                    showToast(r.message || 'Gaming accounts saved!');
-                } else {
-                    showToast((r && r.message) || 'Could not save gaming accounts.');
-                }
-            }).saveGamingAccountsProfile(customer.email, gaPayload, customer.sessionToken);
+            var saveGaViaGas = function(backgroundOnly) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                google.script.run.withSuccessHandler(function(r) {
+                    if (backgroundOnly) return;
+                    if (r && r.success && r.customer) {
+                        r.customer.sessionToken = customer.sessionToken;
+                        customer = Object.assign({}, customer, r.customer);
+                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                        sync_account_sidebar_and_gaming_panel();
+                        sync_profile_form_fields();
+                        showToast(r.message || 'Gaming accounts saved!');
+                    } else {
+                        showToast((r && r.message) || 'Could not save gaming accounts.');
+                    }
+                }).saveGamingAccountsProfile(customer.email, gaPayload, customer.sessionToken);
+            };
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                window.NexSbAuth.saveGamingAccounts(customer.email, gaPayload).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                        var prevTok = customer.sessionToken;
+                        customer = Object.assign({}, customer, sbRes.customer);
+                        if (prevTok) customer.sessionToken = prevTok;
+                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                        sync_account_sidebar_and_gaming_panel();
+                        sync_profile_form_fields();
+                        showToast(sbRes.message || 'Gaming accounts saved!');
+                        saveGaViaGas(true);
+                        return;
+                    }
+                    saveGaViaGas(false);
+                });
+                return;
+            }
+            saveGaViaGas(false);
             return;
         }
         var faqCatBtn = e.target.closest('[data-faq-cat]');
@@ -34728,15 +35158,36 @@ window.renderNexVipBanner = function (pts) {
         if (e.target.closest('#nex2FrameUnequipBtn')) {
             _nex2State.previewFrameId = 'frame_default';
             if (customer && customer.sessionToken) {
-                google.script.run.withSuccessHandler(function(res) {
-                    if (res && res.success && res.customer) {
-                        res.customer.sessionToken = customer.sessionToken;
-                        customer = Object.assign({}, customer, res.customer);
-                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                        render_nex2_frame_studio();
-                        showToast('Reset to Default Frame.');
-                    }
-                }).equipProfileFrame(customer.email, 'frame_default', customer.sessionToken);
+                var unequipViaGas = function(backgroundOnly) {
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                    google.script.run.withSuccessHandler(function(res) {
+                        if (backgroundOnly) return;
+                        if (res && res.success && res.customer) {
+                            res.customer.sessionToken = customer.sessionToken;
+                            customer = Object.assign({}, customer, res.customer);
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            render_nex2_frame_studio();
+                            showToast('Reset to Default Frame.');
+                        }
+                    }).equipProfileFrame(customer.email, 'frame_default', customer.sessionToken);
+                };
+                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                    window.NexSbAuth.equipFrame(customer.email, 'frame_default').then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                            var prevTok = customer.sessionToken;
+                            customer = Object.assign({}, customer, sbRes.customer);
+                            if (prevTok) customer.sessionToken = prevTok;
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            render_nex2_frame_studio();
+                            showToast('Reset to Default Frame.');
+                            unequipViaGas(true);
+                            return;
+                        }
+                        unequipViaGas(false);
+                    });
+                    return;
+                }
+                unequipViaGas(false);
             }
             return;
         }
@@ -34747,17 +35198,42 @@ window.renderNexVipBanner = function (pts) {
             var def = get_frame_def(fid);
             var owned = Array.isArray(customer.unlockedFrames) ? customer.unlockedFrames : ['frame_default'];
             if (owned.indexOf(fid) !== -1) {
-                google.script.run.withSuccessHandler(function(res) {
-                    if (res && res.success && res.customer) {
-                        res.customer.sessionToken = customer.sessionToken;
-                        customer = Object.assign({}, customer, res.customer);
-                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                        render_nex2_frame_studio();
-                        if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
-                        loadNex4Up2Bootstrap({ refreshSocial: true });
-                        showToast(res.message);
-                    } else showToast((res && res.message) || 'Could not equip frame.');
-                }).equipProfileFrame(customer.email, fid, customer.sessionToken);
+                var equipViaGas = function(backgroundOnly) {
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                    google.script.run.withSuccessHandler(function(res) {
+                        if (backgroundOnly) return;
+                        if (res && res.success && res.customer) {
+                            res.customer.sessionToken = customer.sessionToken;
+                            customer = Object.assign({}, customer, res.customer);
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            render_nex2_frame_studio();
+                            if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
+                            loadNex4Up2Bootstrap({ refreshSocial: true });
+                            showToast(res.message);
+                        } else showToast((res && res.message) || 'Could not equip frame.');
+                    }).equipProfileFrame(customer.email, fid, customer.sessionToken);
+                };
+                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                    window.NexSbAuth.equipFrame(customer.email, fid).then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                            var prevTok = customer.sessionToken;
+                            customer = Object.assign({}, customer, sbRes.customer);
+                            if (prevTok) customer.sessionToken = prevTok;
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            render_nex2_frame_studio();
+                            showToast(sbRes.message || 'Profile frame equipped!');
+                            equipViaGas(true);
+                            return;
+                        }
+                        if (sbRes && sbRes.error === 'frame_locked') {
+                            showToast(sbRes.message || 'Could not equip frame.');
+                            return;
+                        }
+                        equipViaGas(false);
+                    });
+                    return;
+                }
+                equipViaGas(false);
             } else if (def.costPoints > 0) {
                 if (!confirm('Redeem ' + def.name + ' for ' + def.costPoints + ' NEX Points?')) return;
                 google.script.run.withSuccessHandler(function(res) {
@@ -35547,31 +36023,53 @@ window.renderNexVipBanner = function (pts) {
             var socChk = document.getElementById('nex2PrivacyShowSocials');
             var showSocials = socChk ? !!socChk.checked : true;
             if (stEl) { stEl.textContent = 'Saving privacy settings...'; stEl.style.color = '#56B9E9'; }
-            google.script.run
-                .withSuccessHandler(function(res) {
-                    if (res && res.success) {
-                        customer.privacyMode = res.privacyMode || mode;
-                        customer.publicProfile = (customer.privacyMode === 'public');
-                        customer.showSocialHandles = (res.showSocialHandles !== false);
-                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
-                        syncPrivacyControlsUi();
-                        if (typeof sync_account_sidebar_and_gaming_panel === 'function') sync_account_sidebar_and_gaming_panel();
-                        if (stEl) { stEl.textContent = 'Saved!'; stEl.style.color = '#4ade80'; }
-                        if (typeof showToast === 'function') showToast(res.message || 'Privacy settings updated.');
-                        if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
-                        if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap({ refreshSocial: true });
-                    } else {
-                        var errM = (res && res.message) || 'Could not update privacy settings.';
-                        if (stEl) { stEl.textContent = errM; stEl.style.color = '#E56B70'; }
-                        if (typeof showToast === 'function') showToast(errM);
+            var applyPrivacySuccess = function(res, fromSb) {
+                customer.privacyMode = (res && res.privacyMode) || mode;
+                customer.publicProfile = (customer.privacyMode === 'public');
+                customer.showSocialHandles = (res ? res.showSocialHandles !== false : showSocials);
+                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                syncPrivacyControlsUi();
+                if (typeof sync_account_sidebar_and_gaming_panel === 'function') sync_account_sidebar_and_gaming_panel();
+                if (stEl) { stEl.textContent = 'Saved!'; stEl.style.color = '#4ade80'; }
+                if (typeof showToast === 'function') showToast((res && res.message) || 'Privacy settings updated.');
+                if (!fromSb) {
+                    if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
+                    if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap({ refreshSocial: true });
+                }
+            };
+            var savePrivacyViaGas = function(backgroundOnly) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                google.script.run
+                    .withSuccessHandler(function(res) {
+                        if (backgroundOnly) return;
+                        if (res && res.success) {
+                            applyPrivacySuccess(res, false);
+                        } else {
+                            var errM = (res && res.message) || 'Could not update privacy settings.';
+                            if (stEl) { stEl.textContent = errM; stEl.style.color = '#E56B70'; }
+                            if (typeof showToast === 'function') showToast(errM);
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        if (backgroundOnly) return;
+                        var msg = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerPrivacySettings') : 'Unable to save privacy settings right now.';
+                        if (stEl) { stEl.textContent = msg; stEl.style.color = '#E56B70'; }
+                        if (typeof showToast === 'function') showToast(msg);
+                    })
+                    .updateCustomerPrivacySettings(customer.email, { privacyMode: mode, showSocialHandles: showSocials }, customer.sessionToken);
+            };
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                window.NexSbAuth.updatePrivacy(customer.email, mode, showSocials).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        applyPrivacySuccess(sbRes, true);
+                        savePrivacyViaGas(true);
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
-                    var msg = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'updateCustomerPrivacySettings') : 'Unable to save privacy settings right now.';
-                    if (stEl) { stEl.textContent = msg; stEl.style.color = '#E56B70'; }
-                    if (typeof showToast === 'function') showToast(msg);
-                })
-                .updateCustomerPrivacySettings(customer.email, { privacyMode: mode, showSocialHandles: showSocials }, customer.sessionToken);
+                    savePrivacyViaGas(false);
+                });
+                return;
+            }
+            savePrivacyViaGas(false);
         }
 
         function afterRenderAll() {
