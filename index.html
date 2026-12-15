@@ -18396,6 +18396,69 @@ window.NexAsyncBtn = (function() {
                 });
             }
 
+            function checkRegistrationAvailability(email, name, referralCodeOpt) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(email);
+                return window.NexSbChat.sbRpc('nex4up_s7_check_registration_availability', {
+                    p_email: em,
+                    p_name: String(name || '').trim(),
+                    p_referral_code: String(referralCodeOpt || '').trim().toUpperCase()
+                }).then(function(r) {
+                    return r || { ok: false, error: 'rpc_unavailable' };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
+            function refreshSessionFast(emailOpt) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em) return Promise.resolve({ ok: false, error: 'no_email' });
+                var tok = (typeof window.NexSbChat.getCachedToken === 'function') ? window.NexSbChat.getCachedToken(em) : '';
+                if (!tok && typeof customer !== 'undefined' && customer && customer.sessionToken && /^[a-f0-9]{48,80}$/i.test(String(customer.sessionToken))) {
+                    tok = String(customer.sessionToken);
+                }
+                if (!tok) return Promise.resolve({ ok: false, error: 'no_token' });
+                return window.NexSbChat.sbRpc('nex4up_s7_get_customer_session', {
+                    p_email: em,
+                    p_chat_token: tok
+                }).then(function(r) {
+                    if (r && r.ok && r.success && r.customer) {
+                        var nextTok = String(r.chatToken || tok);
+                        markAllBootstrapsSeeded(em, nextTok, r.state);
+                        if (typeof window.NexSbChat.connectRealtime === 'function') {
+                            try { window.NexSbChat.connectRealtime(em, nextTok); } catch (_) {}
+                        }
+                    } else if (r && r.error === 'invalid_token' && window.NexSbChat.clearCachedToken) {
+                        window.NexSbChat.clearCachedToken(em);
+                    }
+                    return r || { ok: false, error: 'rpc_unavailable' };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
+            function syncVerifiedAuthClient(email, rawPasswordOpt, customerObjOpt, chatTokenOpt) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(email);
+                if (!em) return Promise.resolve({ ok: false, error: 'no_email' });
+                var tok = String(chatTokenOpt || (typeof window.NexSbChat.getCachedToken === 'function' ? window.NexSbChat.getCachedToken(em) : '') || '');
+                return window.NexSbChat.sbRpc('nex4up_s7_sync_verified_auth_client', {
+                    p_email: em,
+                    p_raw_password: (rawPasswordOpt && String(rawPasswordOpt).trim().length >= 6) ? String(rawPasswordOpt) : null,
+                    p_customer: (customerObjOpt && typeof customerObjOpt === 'object') ? customerObjOpt : {},
+                    p_chat_token: tok
+                }).then(function(r) {
+                    if (r && r.ok && r.success) {
+                        var nextTok = String(r.chatToken || (r.customer && r.customer.chatToken) || tok || '');
+                        markAllBootstrapsSeeded(em, nextTok, r.state || null);
+                    }
+                    return r || { ok: false, error: 'rpc_unavailable' };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
             return {
                 isEnabled: isEnabled,
                 markAllBootstrapsSeeded: markAllBootstrapsSeeded,
@@ -18406,7 +18469,10 @@ window.NexAsyncBtn = (function() {
                 updatePrivacy: updatePrivacy,
                 updateGamerProfile: updateGamerProfile,
                 saveGamingAccounts: saveGamingAccounts,
-                equipFrame: equipFrame
+                equipFrame: equipFrame,
+                checkRegistrationAvailability: checkRegistrationAvailability,
+                refreshSessionFast: refreshSessionFast,
+                syncVerifiedAuthClient: syncVerifiedAuthClient
             };
         })();
                 // ================================================================
@@ -25847,41 +25913,64 @@ function renderReviews(reviews) {
                 registerError.textContent = 'Passwords do not match.';
                 return;
             }
-            registerError.textContent = 'Verifying code & creating account...';
+            registerError.textContent = 'Checking account details...';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result && result.success) {
-                        referralCodeFromUrl = null;
-                        var banner = document.getElementById('referralBanner');
-                        if (banner) banner.style.display = 'none';
-                        registerOverlay.classList.remove('open');
-                        registerForm.reset();
-                        registerError.textContent = '';
-                        var otpSt = document.getElementById('registerOtpStatus');
-                        if (otpSt) otpSt.textContent = '';
+            var submitRegisterGas = function() {
+                registerError.textContent = 'Verifying code & creating account...';
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (result && result.success) {
+                            var usedRef = referralCodeFromUrl || '';
+                            referralCodeFromUrl = null;
+                            var banner = document.getElementById('referralBanner');
+                            if (banner) banner.style.display = 'none';
+                            registerOverlay.classList.remove('open');
+                            registerForm.reset();
+                            registerError.textContent = '';
+                            var otpSt = document.getElementById('registerOtpStatus');
+                            if (otpSt) otpSt.textContent = '';
 
-                        if (result.customer) {
-                            customer = result.customer;
-                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                            updateProfileDropdown();
-                            if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap();
-                            if (window.NexSbChat) setTimeout(function() { window.NexSbChat.primeLoggedInSession(); }, 1000);
-                            showToast('🎉 Verified & logged in as ' + (customer.name || customer.email) + '!');
+                            if (result.customer) {
+                                customer = result.customer;
+                                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                                    window.NexSbAuth.syncVerifiedAuthClient(email, password, result.customer, result.customer.chatToken || result.chatToken || '');
+                                }
+                                updateProfileDropdown();
+                                if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap();
+                                if (window.NexSbChat) setTimeout(function() { window.NexSbChat.primeLoggedInSession(); }, 1000);
+                                showToast('🎉 Verified & logged in as ' + (customer.name || customer.email) + '!');
+                            } else {
+                                if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                                    window.NexSbAuth.syncVerifiedAuthClient(email, password, { email: email, name: name, phone: phone, referredBy: usedRef }, result.chatToken || '');
+                                }
+                                showToast('Account verified & created! Please log in.');
+                                loginEmail.value = email;
+                                loginPassword.value = password;
+                                loginOverlay.classList.add('open');
+                            }
                         } else {
-                            showToast('Account verified & created! Please log in.');
-                            loginEmail.value = email;
-                            loginPassword.value = password;
-                            loginOverlay.classList.add('open');
+                            registerError.textContent = (result && result.message) || 'Registration failed.';
                         }
-                    } else {
-                        registerError.textContent = (result && result.message) || 'Registration failed.';
+                    })
+                    .withFailureHandler(function(err) {
+                        registerError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'createAccountWithOtp') : 'Unable to complete registration right now.';
+                    })
+                    .createAccountWithOtp(email, password, name, phone, referralCodeFromUrl || '', otpCode);
+            };
+
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                window.NexSbAuth.checkRegistrationAvailability(email, name, referralCodeFromUrl || '').then(function(chk) {
+                    if (chk && chk.ok && !chk.available) {
+                        registerError.textContent = chk.message || 'Email or username is already registered.';
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
-                    registerError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'createAccountWithOtp') : 'Unable to complete registration right now.';
-                })
-                .createAccountWithOtp(email, password, name, phone, referralCodeFromUrl || '', otpCode);
+                    submitRegisterGas();
+                });
+                return;
+            }
+
+            submitRegisterGas();
         });
 
         switchToRegister.addEventListener('click', function(e) {
@@ -26885,23 +26974,38 @@ function submitInlineReview() {
             }
             editProfileForm.style.display = 'none';
             profileUpdateMessage.textContent = '';
-    // ✅ Show points balance
-    google.script.run
-        .withSuccessHandler(function(points) {
-            var numPts = parseInt(points, 10) || 0;
-            var rmVal = 'RM ' + (numPts * 0.01).toFixed(2);
-            var pointsDisplay = document.getElementById('profilePoints');
-            if (pointsDisplay) {
-                pointsDisplay.textContent = numPts + ' Points (= ' + rmVal + ')';
+    // ✅ Show points balance (Supabase Stage 5 fast-read first, GAS fallback)
+    function applyAccountPointsUi(points) {
+        var numPts = parseInt(points, 10) || 0;
+        var rmVal = 'RM ' + (numPts * 0.01).toFixed(2);
+        var pointsDisplay = document.getElementById('profilePoints');
+        if (pointsDisplay) {
+            pointsDisplay.textContent = numPts + ' Points (= ' + rmVal + ')';
+        }
+        if (customer) customer.points = numPts;
+        if (typeof window.syncAccountSidebarTierAndPoints === 'function') {
+            window.syncAccountSidebarTierAndPoints(numPts);
+        }
+        if (typeof window.renderNexVipBanner === 'function') window.renderNexVipBanner(numPts);
+        if (typeof updateProfileDropdown === 'function') updateProfileDropdown();
+    }
+    function loadAccountPointsViaGas() {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+        google.script.run
+            .withSuccessHandler(applyAccountPointsUi)
+            .getCustomerPoints(customer.email);
+    }
+    if (window.NexSbStage5 && typeof window.NexSbStage5.fetchCustomerStateFast === 'function' && window.NexSbStage5.isCustomerReady()) {
+        window.NexSbStage5.fetchCustomerStateFast().then(function(sbRes) {
+            if (sbRes && sbRes.ok && sbRes.state && typeof sbRes.state.pointsBalance === 'number') {
+                applyAccountPointsUi(sbRes.state.pointsBalance);
+                return;
             }
-            if (customer) customer.points = numPts;
-            if (typeof window.syncAccountSidebarTierAndPoints === 'function') {
-                window.syncAccountSidebarTierAndPoints(numPts);
-            }
-            if (typeof window.renderNexVipBanner === 'function') window.renderNexVipBanner(numPts);
-            if (typeof updateProfileDropdown === 'function') updateProfileDropdown();
-        })
-        .getCustomerPoints(customer.email);
+            loadAccountPointsViaGas();
+        });
+    } else {
+        loadAccountPointsViaGas();
+    }
         }
 
         // ================================================================
@@ -27122,7 +27226,12 @@ function submitInlineReview() {
 
             if (otpCode) {
                 google.script.run
-                    .withSuccessHandler(onPwdDone)
+                    .withSuccessHandler(function(result) {
+                        if (result && result.success && window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                            window.NexSbAuth.syncVerifiedAuthClient(customer.email, newP, {}, result.chatToken || '');
+                        }
+                        onPwdDone(result);
+                    })
                     .withFailureHandler(function(err) {
                         pwdError.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'resetOrChangePasswordWithOtp') : 'Could not update password right now.';
                         pwdError.style.color = '#E56B70';
@@ -27183,13 +27292,29 @@ function submitInlineReview() {
                 var saved = localStorage.getItem('nex4up_customer');
                 if (saved) {
                     var data = JSON.parse(saved);
-                if (data && data.email) {
-                    customer = data;
-                    updateProfileDropdown();
-                    setTimeout(loadWishlistIds, 500);
-                    setTimeout(refreshPendingBadge, 800);
-                    return true;
-                }
+                    if (data && data.email) {
+                        customer = data;
+                        updateProfileDropdown();
+                        setTimeout(loadWishlistIds, 500);
+                        setTimeout(refreshPendingBadge, 800);
+                        if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                            window.NexSbAuth.refreshSessionFast(data.email).then(function(sbSess) {
+                                if (sbSess && sbSess.ok && sbSess.success && sbSess.customer && customer && String(customer.email || '').toLowerCase() === String(sbSess.customer.email || '').toLowerCase()) {
+                                    var prevTok = customer.sessionToken;
+                                    customer = Object.assign({}, customer, sbSess.customer);
+                                    if (prevTok && !/^[a-f0-9]{48,80}$/i.test(String(prevTok))) {
+                                        customer.sessionToken = prevTok;
+                                    }
+                                    try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                                    updateProfileDropdown();
+                                    if (typeof myAccountSection !== 'undefined' && myAccountSection && myAccountSection.classList.contains('visible')) {
+                                        loadMyAccount();
+                                    }
+                                }
+                            });
+                        }
+                        return true;
+                    }
                 }
             } catch (e) {}
             return false;
@@ -35608,6 +35733,10 @@ window.renderNexVipBanner = function (pts) {
                 google.script.run.withSuccessHandler(function(r) {
                     if (!stEl2) return;
                     if (r && r.success) {
+                        var resetEm = (r && r.email) ? r.email : emIn2;
+                        if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                            window.NexSbAuth.syncVerifiedAuthClient(resetEm, npw2, {}, r.chatToken || '');
+                        }
                         stEl2.style.color = '#4ade80';
                         stEl2.textContent = r.message;
                         showToast('✅ Password reset! Please log in.');
@@ -35628,6 +35757,13 @@ window.renderNexVipBanner = function (pts) {
                     if (r && r.success && r.customer) {
                         customer = r.customer;
                         try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                        if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                            if (r.customer.chatToken || r.chatToken) {
+                                window.NexSbAuth.markAllBootstrapsSeeded(r.customer.email, r.customer.chatToken || r.chatToken, r.state || null);
+                            } else {
+                                window.NexSbAuth.syncVerifiedAuthClient(r.customer.email, null, r.customer, '');
+                            }
+                        }
                         loginOverlay.classList.remove('open');
                         updateProfileDropdown();
                         loadWishlistIds();
@@ -35648,12 +35784,26 @@ window.renderNexVipBanner = function (pts) {
             var rnm = document.getElementById('registerName').value.trim();
             var rst = document.getElementById('registerOtpStatus');
             if (!rem) { if (rst) { rst.style.color = '#ff6b6b'; rst.textContent = 'Enter email first.'; } return; }
-            if (rst) { rst.style.color = '#f7d875'; rst.textContent = 'Sending 6-digit code...'; }
-            google.script.run.withSuccessHandler(function(r) {
-                if (!rst) return;
-                rst.style.color = (r && r.success) ? '#4ade80' : '#ff6b6b';
-                rst.textContent = (r && r.message) || 'Done.';
-            }).sendAuthEmailOtp(rem, 'register', rnm);
+            var dispatchRegisterOtp = function() {
+                if (rst) { rst.style.color = '#f7d875'; rst.textContent = 'Sending 6-digit code...'; }
+                google.script.run.withSuccessHandler(function(r) {
+                    if (!rst) return;
+                    rst.style.color = (r && r.success) ? '#4ade80' : '#ff6b6b';
+                    rst.textContent = (r && r.message) || 'Done.';
+                }).sendAuthEmailOtp(rem, 'register', rnm);
+            };
+            if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+                if (rst) { rst.style.color = '#f7d875'; rst.textContent = 'Checking email availability...'; }
+                window.NexSbAuth.checkRegistrationAvailability(rem, rnm, (typeof referralCodeFromUrl === 'string' ? referralCodeFromUrl : '')).then(function(chk) {
+                    if (chk && chk.ok && !chk.available) {
+                        if (rst) { rst.style.color = '#ff6b6b'; rst.textContent = chk.message || 'Email or username already exists.'; }
+                        return;
+                    }
+                    dispatchRegisterOtp();
+                });
+                return;
+            }
+            dispatchRegisterOtp();
             return;
         }
         if (e.target.closest('#sendChangePwdOtpBtn')) {
