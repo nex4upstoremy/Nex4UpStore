@@ -18475,6 +18475,189 @@ window.NexAsyncBtn = (function() {
                 syncVerifiedAuthClient: syncVerifiedAuthClient
             };
         })();
+
+        // ================================================================
+        // ⚡ STAGE 7 PHASE 3: SUPABASE TRANSACTIONAL WALLET, PROMOS & ORDER ACTIONS
+        // ================================================================
+        window.NEX_TX_PROVIDER = window.NEX_TX_PROVIDER || 'supabase';
+        window.NexSbStage3Tx = (function() {
+            function isEnabled() {
+                return window.NEX_TX_PROVIDER !== 'gas' && !!(window.NexSbChat && typeof window.NexSbChat.sbRpc === 'function');
+            }
+
+            function cleanEm(em) {
+                return window.NexSbChat && typeof window.NexSbChat.cleanEmail === 'function'
+                    ? window.NexSbChat.cleanEmail(em)
+                    : String(em || '').trim().toLowerCase();
+            }
+
+            function isTransportError(res) {
+                if (!res || res.ok === false) {
+                    var err = String((res && res.error) || '');
+                    if (!res || !err || err === 'rpc_unavailable' || err === 'network_error' || err === 'bad_json' || err === 'no_token') return true;
+                    return /abort|network|fetch|timeout|blip|failed/i.test(err);
+                }
+                return false;
+            }
+
+            function resolveToken(emailOpt) {
+                if (window.NexSbAuth && typeof window.NexSbAuth.resolveToken === 'function') {
+                    return window.NexSbAuth.resolveToken(emailOpt);
+                }
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em || !window.NexSbChat) return Promise.resolve('');
+                var tok = typeof window.NexSbChat.getCachedToken === 'function' ? window.NexSbChat.getCachedToken(em) : '';
+                return Promise.resolve(tok || '');
+            }
+
+            function callAuthedTxRpc(rpcName, emailOpt, buildParams) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em) return Promise.resolve({ ok: false, error: 'no_email' });
+                return resolveToken(em).then(function(tok) {
+                    if (!tok) return { ok: false, error: 'no_token' };
+                    return window.NexSbChat.sbRpc(rpcName, buildParams(em, tok)).then(function(res) {
+                        if (res && res.error === 'invalid_token' && window.NexSbChat.clearCachedToken) {
+                            window.NexSbChat.clearCachedToken(em);
+                        }
+                        return res || { ok: false, error: 'rpc_unavailable' };
+                    }).catch(function() {
+                        return { ok: false, error: 'rpc_unavailable' };
+                    });
+                });
+            }
+
+            function getWalletAndLoyalty(emailOpt) {
+                return callAuthedTxRpc('nex4up_s7_get_wallet_and_loyalty', emailOpt, function(em, tok) {
+                    return { p_email: em, p_chat_token: tok };
+                }).then(function(res) {
+                    if (res && res.ok && res.success && window.NexSbStage5 && typeof window.NexSbStage5.seedCustomerState === 'function') {
+                        window.NexSbStage5.seedCustomerState(cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : '')), {
+                            ok: true,
+                            found: true,
+                            pointsBalance: res.pointsBalance,
+                            wallet: res.wallet,
+                            loyalty: res.loyalty
+                        });
+                    }
+                    return res;
+                });
+            }
+
+            function redeemPointsForVoucher(emailOpt, pointsCost, idempotencyKeyOpt) {
+                var idem = idempotencyKeyOpt || ('VCH-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+                return callAuthedTxRpc('nex4up_s7_redeem_points_for_voucher', emailOpt, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_points_cost: parseInt(pointsCost, 10) || 0,
+                        p_idempotency_key: String(idem)
+                    };
+                });
+            }
+
+            function redeemProfileFrame(emailOpt, frameId) {
+                return callAuthedTxRpc('nex4up_s7_redeem_profile_frame', emailOpt, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_frame_id: String(frameId || '').trim()
+                    };
+                });
+            }
+
+            function validatePromoCode(code, emailOpt, subtotalRm) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                return resolveToken(em).then(function(tok) {
+                    return window.NexSbChat.sbRpc('nex4up_s7_validate_promo_code', {
+                        p_code: String(code || '').trim(),
+                        p_email: em,
+                        p_subtotal_rm: Math.round((parseFloat(subtotalRm) || 0) * 100) / 100,
+                        p_session_token: tok || ''
+                    }).then(function(res) {
+                        return res || { ok: false, error: 'rpc_unavailable' };
+                    }).catch(function() {
+                        return { ok: false, error: 'rpc_unavailable' };
+                    });
+                });
+            }
+
+            function getPendingWelcomeCoupon(emailOpt) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm(emailOpt || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em) return Promise.resolve({ ok: true, coupon: null, checkGas: false });
+                return resolveToken(em).then(function(tok) {
+                    return window.NexSbChat.sbRpc('nex4up_s7_get_pending_welcome_coupon', {
+                        p_email: em,
+                        p_chat_token: tok || ''
+                    }).then(function(res) {
+                        return res || { ok: false, error: 'rpc_unavailable' };
+                    }).catch(function() {
+                        return { ok: false, error: 'rpc_unavailable' };
+                    });
+                });
+            }
+
+            function markOrderReceived(emailOpt, orderId) {
+                return callAuthedTxRpc('nex4up_s7_mark_order_received', emailOpt, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_order_id: String(orderId || '').trim()
+                    };
+                });
+            }
+
+            function cancelUnpaidOrder(emailOpt, orderId) {
+                return callAuthedTxRpc('nex4up_s7_cancel_unpaid_order', emailOpt, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_order_id: String(orderId || '').trim()
+                    };
+                });
+            }
+
+            function submitReviewWithReward(emailOpt, gameId, orderIdOpt, rating, commentOpt) {
+                return callAuthedTxRpc('nex4up_s7_submit_review_with_reward', emailOpt, function(em, tok) {
+                    return {
+                        p_email: em,
+                        p_chat_token: tok,
+                        p_game_id: String(gameId || '').trim(),
+                        p_order_id: String(orderIdOpt || '').trim(),
+                        p_rating: Number(rating) || 5,
+                        p_comment: String(commentOpt || '').trim()
+                    };
+                });
+            }
+
+            function recordOrderCheckoutEffects(orderPayload) {
+                var emailOpt = orderPayload && orderPayload.customer_email;
+                return callAuthedTxRpc('nex4up_s7_record_order_checkout_effects', emailOpt, function(em, tok) {
+                    var pl = Object.assign({}, orderPayload || {}, { customer_email: em });
+                    return {
+                        p_order: pl,
+                        p_chat_token: tok
+                    };
+                });
+            }
+
+            return {
+                isEnabled: isEnabled,
+                isTransportError: isTransportError,
+                resolveToken: resolveToken,
+                getWalletAndLoyalty: getWalletAndLoyalty,
+                redeemPointsForVoucher: redeemPointsForVoucher,
+                redeemProfileFrame: redeemProfileFrame,
+                validatePromoCode: validatePromoCode,
+                getPendingWelcomeCoupon: getPendingWelcomeCoupon,
+                markOrderReceived: markOrderReceived,
+                cancelUnpaidOrder: cancelUnpaidOrder,
+                submitReviewWithReward: submitReviewWithReward,
+                recordOrderCheckoutEffects: recordOrderCheckoutEffects
+            };
+        })();
                 // ================================================================
         // 🛡 HARD GUARD: admin login overlay can only open in ADMIN mode
         // ================================================================
@@ -20672,28 +20855,43 @@ checkoutBtn.addEventListener('click', function() {
 
     // ✅ NEW: Auto-apply the referral welcome coupon for first-time orders
     if (customer && customer.email) {
-        google.script.run
-.withSuccessHandler(function(coupon) {
-    if (coupon) {
-        var fpMin = getFirstPurchaseMinOrder(coupon);
-        appliedPromo = {
-            code: coupon.code,
-            discountType: coupon.discountType,
-            discountValue: coupon.discountValue,
-            minOrder: fpMin,
-            description: coupon.description || ('Welcome discount: ' + coupon.discountValue + '% (min. order RM ' + fpMin.toFixed(2) + ')'),
-
-            // Identify this as the automatic first-purchase coupon.
-            isFirstPurchase: true
+        var applyWelcomeCouponObj = function(coupon) {
+            if (!coupon) return;
+            var fpMin = getFirstPurchaseMinOrder(coupon);
+            appliedPromo = {
+                code: coupon.code,
+                discountType: coupon.discountType,
+                discountValue: coupon.discountValue,
+                minOrder: fpMin,
+                description: coupon.description || ('Welcome discount: ' + coupon.discountValue + '% (min. order RM ' + fpMin.toFixed(2) + ')'),
+                isFirstPurchase: true
+            };
+            updateCheckoutSummary();
         };
-
-        updateCheckoutSummary();
-    }
-})
-            .withFailureHandler(function(err) {
-                console.log('No welcome coupon to apply: ' + err.message);
-            })
-            .getPendingReferralCoupon(customer.email);
+        var fetchWelcomeViaGas = function() {
+            google.script.run
+                .withSuccessHandler(function(coupon) {
+                    applyWelcomeCouponObj(coupon);
+                })
+                .withFailureHandler(function(err) {
+                    console.log('No welcome coupon to apply: ' + err.message);
+                })
+                .getPendingReferralCoupon(customer.email);
+        };
+        if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+            window.NexSbStage3Tx.getPendingWelcomeCoupon(customer.email).then(function(sbRes) {
+                if (sbRes && sbRes.ok && sbRes.coupon) {
+                    applyWelcomeCouponObj(sbRes.coupon);
+                    return;
+                }
+                if (sbRes && sbRes.ok && sbRes.hasPriorOrders) {
+                    return;
+                }
+                fetchWelcomeViaGas();
+            });
+        } else {
+            fetchWelcomeViaGas();
+        }
     }
 });
 
@@ -21228,63 +21426,79 @@ checkoutBtn.addEventListener('click', function() {
             feedback.textContent = '';
             feedback.className = 'promo-feedback';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result && result.valid) {
-                        appliedPromo = {
-                            code: result.code,
-                            discountType: result.discountType,
-                            discountValue: result.discountValue,
-                            minOrder: parseFloat(result.minOrder) || 0,
-                            audienceType: result.audienceType || 'everyone'
-                        };
+            var promoEmailArg = (customer && customer.email) || (checkoutEmail && checkoutEmail.value.trim()) || '';
+            var promoSubArg = (function () {
+                var sub = 0;
+                for (var ci = 0; ci < cart.length; ci++) {
+                    var cp = cart[ci].discount ? cart[ci].price * (1 - cart[ci].discount / 100) : cart[ci].price;
+                    sub += cp * cart[ci].quantity;
+                }
+                return Math.round(sub * 100) / 100;
+            })();
+            var handlePromoValidationResult = function(result) {
+                if (result && result.valid) {
+                    appliedPromo = {
+                        code: result.code,
+                        discountType: result.discountType,
+                        discountValue: result.discountValue,
+                        minOrder: parseFloat(result.minOrder) || 0,
+                        audienceType: result.audienceType || 'everyone'
+                    };
 
-                        btn.classList.remove('loading');
-                        btn.classList.add('success');
-                        btn.innerHTML = '<i class="fas fa-check"></i> Applied';
+                    btn.classList.remove('loading');
+                    btn.classList.add('success');
+                    btn.innerHTML = '<i class="fas fa-check"></i> Applied';
 
-                        feedback.textContent = 'Promo applied! ' + (result.description || '');
-                        feedback.className = 'promo-feedback success';
-                        updateCheckoutSummary();
+                    feedback.textContent = 'Promo applied! ' + (result.description || '');
+                    feedback.className = 'promo-feedback success';
+                    updateCheckoutSummary();
 
-                        setTimeout(function() {
-                            btn.disabled = false;
-                            btn.classList.remove('success');
-                            btn.innerHTML = '<i class="fas fa-tag"></i> Apply';
-                        }, 1800);
-                    } else {
-                        appliedPromo = null;
-                        btn.classList.remove('loading');
+                    setTimeout(function() {
                         btn.disabled = false;
+                        btn.classList.remove('success');
                         btn.innerHTML = '<i class="fas fa-tag"></i> Apply';
-
-                        feedback.textContent = (result && result.message) || 'Invalid promo code.';
-                        feedback.className = 'promo-feedback error';
-                        updateCheckoutSummary();
-                    }
-                })
-                .withFailureHandler(function(err) {
+                    }, 1800);
+                } else {
                     appliedPromo = null;
                     btn.classList.remove('loading');
                     btn.disabled = false;
                     btn.innerHTML = '<i class="fas fa-tag"></i> Apply';
 
-                    feedback.textContent = 'Error validating promo code.';
+                    feedback.textContent = (result && result.message) || 'Invalid promo code.';
                     feedback.className = 'promo-feedback error';
-                })
-                .validatePromoCode(
-                    code,
-                    (customer && customer.email) || (checkoutEmail && checkoutEmail.value.trim()) || '',
-                    (function () {
-                        var sub = 0;
-                        for (var ci = 0; ci < cart.length; ci++) {
-                            var cp = cart[ci].discount ? cart[ci].price * (1 - cart[ci].discount / 100) : cart[ci].price;
-                            sub += cp * cart[ci].quantity;
-                        }
-                        return Math.round(sub * 100) / 100;
-                    })(),
-                    (customer && customer.sessionToken) || ''
-                );
+                    updateCheckoutSummary();
+                }
+            };
+            var validatePromoViaGas = function() {
+                google.script.run
+                    .withSuccessHandler(handlePromoValidationResult)
+                    .withFailureHandler(function(err) {
+                        appliedPromo = null;
+                        btn.classList.remove('loading');
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-tag"></i> Apply';
+
+                        feedback.textContent = 'Error validating promo code.';
+                        feedback.className = 'promo-feedback error';
+                    })
+                    .validatePromoCode(
+                        code,
+                        promoEmailArg,
+                        promoSubArg,
+                        (customer && customer.sessionToken) || ''
+                    );
+            };
+            if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+                window.NexSbStage3Tx.validatePromoCode(code, promoEmailArg, promoSubArg).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && !sbRes.notFoundInSupabase) {
+                        handlePromoValidationResult(sbRes);
+                        return;
+                    }
+                    validatePromoViaGas();
+                });
+            } else {
+                validatePromoViaGas();
+            }
         });
 
         checkoutForm.addEventListener('submit', function(e) {
@@ -21535,6 +21749,30 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 openQRModal('PENDING', paidMethod, paidAmount);
 
                 var pendingResolved = false;
+                var sbOrderFxPayload = {
+                    order_id: clientOrderId,
+                    customer_email: customerData.email || '',
+                    subtotal_rm: Math.round(subtotal * 100) / 100,
+                    discount_rm: (promoData && parseFloat(promoData.discountAmount)) || 0,
+                    points_redeemed: parseInt(pointsToRedeem, 10) || 0,
+                    shipping_fee_rm: parseFloat(shippingFee) || 0,
+                    promo_code: (promoData && promoData.code) ? String(promoData.code).toUpperCase() : '',
+                    agent_code: (typeof agentCodeFromUrl !== 'undefined' && agentCodeFromUrl) ? agentCodeFromUrl : '',
+                    robux_qty: parseInt(robuxUsedSnapshot, 10) || 0,
+                    items_jsonb: itemsSnapshot,
+                    requirements_jsonb: submittedRequirements || []
+                };
+                var commitOrderEffectsFast = function() {
+                    if (!window.NexSbStage3Tx || !window.NexSbStage3Tx.isEnabled()) return;
+                    if (!sbOrderFxPayload.promo_code && !sbOrderFxPayload.points_redeemed && !sbOrderFxPayload.subtotal_rm) return;
+                    window.NexSbStage3Tx.recordOrderCheckoutEffects(sbOrderFxPayload).then(function(fxRes) {
+                        if (fxRes && fxRes.ok && fxRes.pointsRecorded && typeof fxRes.newPointsBalance === 'number' && typeof customer !== 'undefined' && customer) {
+                            customer.points = parseInt(fxRes.newPointsBalance, 10) || 0;
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                            if (typeof applyCustomerPointsBalance === 'function') applyCustomerPointsBalance(customer.points);
+                        }
+                    });
+                };
                 if (window.NexSbStage2 && typeof window.NexSbStage2.registerPendingOrderFast === 'function') {
                     window.NexSbStage2.registerPendingOrderFast({
                         order_id: clientOrderId,
@@ -21566,8 +21804,13 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                                 email: customerData.email || '',
                                 createdAt: Date.now()
                             });
+                            commitOrderEffectsFast();
+                        } else {
+                            commitOrderEffectsFast();
                         }
                     });
+                } else {
+                    commitOrderEffectsFast();
                 }
 
                 google.script.run
@@ -25809,23 +26052,46 @@ function renderReviews(reviews) {
             btn.disabled = true;
             btn.textContent = 'Submitting...';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    if (result && result.success) {
-                        showToast('Review submitted!');
-                        loadProductReviews(gameId);
-                    } else {
-                        document.getElementById('reviewError').textContent = (result && result.message) || 'Error submitting review.';
+            var submitReviewViaGas = function(backgroundOnly) {
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (backgroundOnly) return;
+                        if (result && result.success) {
+                            showToast('Review submitted!');
+                            loadProductReviews(gameId);
+                        } else {
+                            document.getElementById('reviewError').textContent = (result && result.message) || 'Error submitting review.';
+                            btn.disabled = false;
+                            btn.textContent = 'Submit Review';
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        if (backgroundOnly) return;
+                        document.getElementById('reviewError').textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'addReview') : 'Unable to submit your review right now.';
                         btn.disabled = false;
                         btn.textContent = 'Submit Review';
+                    })
+                    .addReview(gameId, customer.email, customer.name, currentReviewRating, text);
+            };
+            if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+                window.NexSbStage3Tx.submitReviewWithReward(customer.email, gameId, '', currentReviewRating, text).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        showToast('Review submitted!');
+                        loadProductReviews(gameId);
+                        submitReviewViaGas(true);
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
-                    document.getElementById('reviewError').textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'addReview') : 'Unable to submit your review right now.';
-                    btn.disabled = false;
-                    btn.textContent = 'Submit Review';
-                })
-                .addReview(gameId, customer.email, customer.name, currentReviewRating, text);
+                    if (sbRes && sbRes.ok === false && !window.NexSbStage3Tx.isTransportError(sbRes) && sbRes.error !== 'invalid_token') {
+                        document.getElementById('reviewError').textContent = sbRes.message || 'Error submitting review.';
+                        btn.disabled = false;
+                        btn.textContent = 'Submit Review';
+                        return;
+                    }
+                    submitReviewViaGas(false);
+                });
+                return;
+            }
+            submitReviewViaGas(false);
         }
 
         // ================================================================
@@ -26512,18 +26778,45 @@ function reopenOrderPaymentModal(orderId) {
 function cancelMyOrder(orderId) {
     if (!confirm('Are you sure you want to cancel order ' + orderId + '?\n\nStock will be restored and any points used will be refunded.')) return;
     showToast('Cancelling...');
-    google.script.run
-        .withSuccessHandler(function(res) {
-            showToast(res.message || 'Order cancelled.');
-            if (res.success) {
+    var cancelViaGas = function(backgroundOnly) {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!backgroundOnly) showToast('Could not cancel order right now.');
+            return;
+        }
+        google.script.run
+            .withSuccessHandler(function(res) {
+                if (backgroundOnly) return;
+                showToast((res && res.message) || 'Order cancelled.');
+                if (res && res.success) {
+                    remove_pending_payment_session(orderId);
+                    loadMyOrders();
+                }
+            })
+            .withFailureHandler(function(err) {
+                if (backgroundOnly) return;
+                showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'cancelCustomerOrder') : 'Could not cancel order right now.');
+            })
+            .cancelCustomerOrder(orderId, customer.email);
+    };
+    if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+        window.NexSbStage3Tx.cancelUnpaidOrder(customer.email, orderId).then(function(sbRes) {
+            if (sbRes && sbRes.ok && sbRes.success) {
+                showToast(sbRes.message || 'Order cancelled.');
                 remove_pending_payment_session(orderId);
                 loadMyOrders();
+                if (typeof sbRes.pointsRefunded === 'number' && sbRes.pointsRefunded > 0) loadCustomerPoints();
+                cancelViaGas(true);
+                return;
             }
-        })
-        .withFailureHandler(function(err) {
-            showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'cancelCustomerOrder') : 'Could not cancel order right now.');
-        })
-        .cancelCustomerOrder(orderId, customer.email);
+            if (sbRes && !window.NexSbStage3Tx.isTransportError(sbRes) && (sbRes.error === 'cannot_cancel' || sbRes.error === 'order_not_found')) {
+                showToast(sbRes.message || 'Could not cancel order.');
+                return;
+            }
+            cancelViaGas(false);
+        });
+        return;
+    }
+    cancelViaGas(false);
 }
 
 function confirmOrderReceived(orderId) {
@@ -26601,25 +26894,62 @@ function refreshPendingBadge() {
         confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Confirming...';
         showToast('Confirming...');
 
-        google.script.run
-            .withSuccessHandler(function(res) {
-                confirmBtn.disabled = false;
-                confirmBtn.innerHTML = originalText;
-                close();
-                showToast((res && res.message) || 'Order confirmed!');
-                if (res && res.success) {
+        var markRecViaGas = function(backgroundOnly) {
+            if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                if (!backgroundOnly) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = originalText;
+                    showToast('Could not confirm receipt right now.');
+                }
+                return;
+            }
+            google.script.run
+                .withSuccessHandler(function(res) {
+                    if (backgroundOnly) return;
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = originalText;
+                    close();
+                    showToast((res && res.message) || 'Order confirmed!');
+                    if (res && res.success) {
+                        setTimeout(function() {
+                            try { loadMyOrders(); } catch (e) {}
+                            refreshPendingBadge();
+                        }, 200);
+                    }
+                })
+                .withFailureHandler(function(err) {
+                    if (backgroundOnly) return;
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = originalText;
+                    showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'markOrderReceived') : 'Could not confirm receipt right now.');
+                })
+                .markOrderReceived(oid, customer.email);
+        };
+        if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+            window.NexSbStage3Tx.markOrderReceived(customer.email, oid).then(function(sbRes) {
+                if (sbRes && sbRes.ok && sbRes.success) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = originalText;
+                    close();
+                    showToast(sbRes.message || 'Order confirmed!');
                     setTimeout(function() {
                         try { loadMyOrders(); } catch (e) {}
                         refreshPendingBadge();
                     }, 200);
+                    markRecViaGas(true);
+                    return;
                 }
-            })
-            .withFailureHandler(function(err) {
-                confirmBtn.disabled = false;
-                confirmBtn.innerHTML = originalText;
-                showToast(window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'markOrderReceived') : 'Could not confirm receipt right now.');
-            })
-            .markOrderReceived(oid, customer.email);
+                if (sbRes && !window.NexSbStage3Tx.isTransportError(sbRes) && (sbRes.error === 'invalid_status' || sbRes.error === 'order_not_found')) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = originalText;
+                    showToast(sbRes.message || 'Could not confirm receipt.');
+                    return;
+                }
+                markRecViaGas(false);
+            });
+            return;
+        }
+        markRecViaGas(false);
     });
 })();
 
@@ -26720,31 +27050,71 @@ function submitInlineReview() {
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting...';
 
-    google.script.run
-        .withSuccessHandler(function(res) {
-            if (res.success) {
-                showToast(res.message);
-                // Refresh balance in profile if visible
-                if (customer && document.getElementById('profilePoints')) {
-                    google.script.run.withSuccessHandler(function(points) {
-                        var el = document.getElementById('profilePoints');
-                        if (el) el.textContent = points + ' Points (= RM' + (points * 0.01).toFixed(2) + ')';
-                    }).getCustomerPoints(customer.email);
-                }
-                setTimeout(function() { loadMyOrders(); }, 700);
-                setTimeout(refreshPendingBadge, 900);
-            } else {
-                errEl.textContent = res.message;
+    var submitInlineViaGas = function(backgroundOnly) {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!backgroundOnly) {
+                errEl.textContent = 'Unable to submit review right now.';
                 btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-check"></i> Submit Review';
             }
-        })
-        .withFailureHandler(function(err) {
-            errEl.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'addReviewWithReward') : 'Unable to submit review right now.';
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-check"></i> Submit Review';
-        })
-        .addReviewWithReward(inlineReviewGameId, customer.email, customer.name, inlineReviewRating, text, inlineReviewOrderId);
+            return;
+        }
+        google.script.run
+            .withSuccessHandler(function(res) {
+                if (backgroundOnly) return;
+                if (res.success) {
+                    showToast(res.message);
+                    // Refresh balance in profile if visible
+                    if (customer && document.getElementById('profilePoints')) {
+                        google.script.run.withSuccessHandler(function(points) {
+                            var el = document.getElementById('profilePoints');
+                            if (el) el.textContent = points + ' Points (= RM' + (points * 0.01).toFixed(2) + ')';
+                        }).getCustomerPoints(customer.email);
+                    }
+                    setTimeout(function() { loadMyOrders(); }, 700);
+                    setTimeout(refreshPendingBadge, 900);
+                } else {
+                    errEl.textContent = res.message;
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check"></i> Submit Review';
+                }
+            })
+            .withFailureHandler(function(err) {
+                if (backgroundOnly) return;
+                errEl.textContent = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'addReviewWithReward') : 'Unable to submit review right now.';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Submit Review';
+            })
+            .addReviewWithReward(inlineReviewGameId, customer.email, customer.name, inlineReviewRating, text, inlineReviewOrderId);
+    };
+    if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+        window.NexSbStage3Tx.submitReviewWithReward(customer.email, inlineReviewGameId, inlineReviewOrderId, inlineReviewRating, text).then(function(sbRes) {
+            if (sbRes && sbRes.ok && sbRes.success) {
+                if (typeof sbRes.newPointsBalance === 'number' && customer) {
+                    customer.points = parseInt(sbRes.newPointsBalance, 10) || 0;
+                    try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                    var el = document.getElementById('profilePoints');
+                    if (el) el.textContent = customer.points + ' Points (= RM' + (customer.points * 0.01).toFixed(2) + ')';
+                    if (typeof window.syncAccountSidebarTierAndPoints === 'function') window.syncAccountSidebarTierAndPoints(customer.points);
+                    if (typeof updateProfileDropdown === 'function') updateProfileDropdown();
+                }
+                showToast(sbRes.message || 'Review submitted!');
+                setTimeout(function() { loadMyOrders(); }, 700);
+                setTimeout(refreshPendingBadge, 900);
+                submitInlineViaGas(true);
+                return;
+            }
+            if (sbRes && !window.NexSbStage3Tx.isTransportError(sbRes) && (sbRes.error === 'invalid_order_status' || sbRes.error === 'order_not_found')) {
+                errEl.textContent = sbRes.message || 'Unable to submit review.';
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check"></i> Submit Review';
+                return;
+            }
+            submitInlineViaGas(false);
+        });
+        return;
+    }
+    submitInlineViaGas(false);
 }
 
         // ================================================================
@@ -34498,6 +34868,37 @@ window.renderNexVipBanner = function (pts) {
                 renderWalletPayload(res);
             }).getCustomerWalletAndVouchers(customer.email, customer.sessionToken);
         }
+        if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+            window.NexSbStage3Tx.getWalletAndLoyalty(customer.email).then(function(sbTxRes) {
+                var loyaltyHandled = false;
+                if (sbTxRes && sbTxRes.ok && sbTxRes.wallet && sbTxRes.wallet.success) {
+                    renderWalletPayload(sbTxRes.wallet);
+                    if (sbTxRes.loyalty && sbTxRes.loyalty.success && window.NexRewardsUi && typeof window.NexRewardsUi.applyLoyaltyStatusPayload === 'function') {
+                        window.NexRewardsUi.applyLoyaltyStatusPayload(sbTxRes.loyalty);
+                        loyaltyHandled = true;
+                    }
+                    if (!loyaltyHandled && window.NexRewardsUi && typeof window.NexRewardsUi.loadCustomerLoyalty === 'function') {
+                        window.NexRewardsUi.loadCustomerLoyalty();
+                    }
+                    return;
+                }
+                if (window.NexSbStage5 && typeof window.NexSbStage5.fetchCustomerStateFast === 'function') {
+                    window.NexSbStage5.fetchCustomerStateFast().then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.state && sbRes.state.wallet && sbRes.state.wallet.success) {
+                            renderWalletPayload(sbRes.state.wallet);
+                        } else {
+                            loadWalletFromGas();
+                        }
+                    });
+                } else {
+                    loadWalletFromGas();
+                }
+                if (window.NexRewardsUi && typeof window.NexRewardsUi.loadCustomerLoyalty === 'function') {
+                    window.NexRewardsUi.loadCustomerLoyalty();
+                }
+            });
+            return;
+        }
         if (window.NexSbStage5 && typeof window.NexSbStage5.fetchCustomerStateFast === 'function') {
             window.NexSbStage5.fetchCustomerStateFast().then(function(sbRes) {
                 if (sbRes && sbRes.ok && sbRes.state && sbRes.state.wallet && sbRes.state.wallet.success) {
@@ -35361,17 +35762,44 @@ window.renderNexVipBanner = function (pts) {
                 equipViaGas(false);
             } else if (def.costPoints > 0) {
                 if (!confirm('Redeem ' + def.name + ' for ' + def.costPoints + ' NEX Points?')) return;
-                google.script.run.withSuccessHandler(function(res) {
-                    if (res && res.success && res.customer) {
-                        res.customer.sessionToken = customer.sessionToken;
-                        customer = Object.assign({}, customer, res.customer);
-                        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                        loadMyAccount();
-                        if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
-                        loadNex4Up2Bootstrap({ refreshSocial: true });
-                        showToast(res.message);
-                    } else showToast((res && res.message) || 'Redemption failed.');
-                }).redeemProfileFrame(customer.email, fid, customer.sessionToken);
+                var redeemFrameViaGas = function(backgroundOnly) {
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                    google.script.run.withSuccessHandler(function(res) {
+                        if (backgroundOnly) return;
+                        if (res && res.success && res.customer) {
+                            res.customer.sessionToken = customer.sessionToken;
+                            customer = Object.assign({}, customer, res.customer);
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            loadMyAccount();
+                            if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
+                            loadNex4Up2Bootstrap({ refreshSocial: true });
+                            showToast(res.message);
+                        } else showToast((res && res.message) || 'Redemption failed.');
+                    }).redeemProfileFrame(customer.email, fid, customer.sessionToken);
+                };
+                if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+                    window.NexSbStage3Tx.redeemProfileFrame(customer.email, fid).then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.success && sbRes.customer) {
+                            var prevTok = customer.sessionToken;
+                            customer = Object.assign({}, customer, sbRes.customer);
+                            if (prevTok) customer.sessionToken = prevTok;
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            loadMyAccount();
+                            if (window.NexSbStage3) window.NexSbStage3.invalidateSocialSeed(customer.email);
+                            loadNex4Up2Bootstrap({ refreshSocial: true });
+                            showToast(sbRes.message || 'Frame unlocked!');
+                            redeemFrameViaGas(true);
+                            return;
+                        }
+                        if (sbRes && !window.NexSbStage3Tx.isTransportError(sbRes) && (sbRes.error === 'insufficient_points' || sbRes.error === 'invalid_frame' || sbRes.error === 'rate_limited')) {
+                            showToast(sbRes.message || 'Redemption failed.');
+                            return;
+                        }
+                        redeemFrameViaGas(false);
+                    });
+                    return;
+                }
+                redeemFrameViaGas(false);
             }
             return;
         }
@@ -38113,6 +38541,26 @@ window.NexRewardsUi = (function () {
                 })
                 .getCustomerLoyaltyStatus(customer.email, customer.sessionToken);
         }
+        if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+            window.NexSbStage3Tx.getWalletAndLoyalty(customer.email).then(function(sbTxRes) {
+                if (sbTxRes && sbTxRes.ok && sbTxRes.loyalty && sbTxRes.loyalty.success) {
+                    applyLoyaltyStatusPayload(sbTxRes.loyalty);
+                    return;
+                }
+                if (window.NexSbStage5 && typeof window.NexSbStage5.fetchCustomerStateFast === 'function') {
+                    window.NexSbStage5.fetchCustomerStateFast().then(function(sbRes) {
+                        if (sbRes && sbRes.ok && sbRes.state && sbRes.state.loyalty && sbRes.state.loyalty.success) {
+                            applyLoyaltyStatusPayload(sbRes.state.loyalty);
+                            return;
+                        }
+                        loadLoyaltyFromGas();
+                    });
+                } else {
+                    loadLoyaltyFromGas();
+                }
+            });
+            return;
+        }
         if (window.NexSbStage5 && typeof window.NexSbStage5.fetchCustomerStateFast === 'function') {
             window.NexSbStage5.fetchCustomerStateFast().then(function(sbRes) {
                 if (sbRes && sbRes.ok && sbRes.state && sbRes.state.loyalty && sbRes.state.loyalty.success) {
@@ -38183,28 +38631,66 @@ window.NexRewardsUi = (function () {
             redeemBtn.disabled = true;
             var orig = redeemBtn.innerHTML;
             redeemBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Redeeming...';
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    redeemBtn.innerHTML = orig;
-                    if (res && res.success) {
-                        customer.points = parseInt(res.newPointsBalance, 10) || 0;
+            var sbTokForVoucherMirror = (window.NexSbChat && typeof window.NexSbChat.getCachedToken === 'function' ? window.NexSbChat.getCachedToken(customer.email) : '') || customer.sessionToken || '';
+            var redeemVoucherViaGas = function(backgroundOnly, fixedCodeOpt) {
+                if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                    if (!backgroundOnly) {
+                        redeemBtn.disabled = false;
+                        redeemBtn.innerHTML = orig;
+                        if (typeof showToast === 'function') showToast('Unable to redeem voucher right now.');
+                    }
+                    return;
+                }
+                var tokToUse = customer.sessionToken || sbTokForVoucherMirror;
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (backgroundOnly) return;
+                        redeemBtn.innerHTML = orig;
+                        if (res && res.success) {
+                            customer.points = parseInt(res.newPointsBalance, 10) || 0;
+                            try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
+                            if (typeof showToast === 'function') showToast(res.message || 'Voucher redeemed!');
+                            if (typeof load_wallet_and_vouchers === 'function') load_wallet_and_vouchers();
+                            if (typeof refreshHeaderPointsPill === 'function') refreshHeaderPointsPill();
+                            if (typeof updateProfileDropdown === 'function') updateProfileDropdown();
+                        } else {
+                            redeemBtn.disabled = false;
+                            if (typeof showToast === 'function') showToast((res && res.message) || 'Could not redeem points.');
+                        }
+                    })
+                    .withFailureHandler(function (err) {
+                        if (backgroundOnly) return;
+                        redeemBtn.disabled = false;
+                        redeemBtn.innerHTML = orig;
+                        var msg = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'redeemPointsForRewardVoucher') : 'Unable to redeem voucher right now.';
+                        if (typeof showToast === 'function') showToast(msg);
+                    })
+                    .redeemPointsForRewardVoucher(customer.email, tokToUse, cost, fixedCodeOpt || '');
+            };
+            if (window.NexSbStage3Tx && window.NexSbStage3Tx.isEnabled()) {
+                window.NexSbStage3Tx.redeemPointsForVoucher(customer.email, cost).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        redeemBtn.innerHTML = orig;
+                        customer.points = parseInt(sbRes.newPointsBalance, 10) || 0;
                         try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (err) {}
-                        if (typeof showToast === 'function') showToast(res.message || 'Voucher redeemed!');
+                        if (typeof showToast === 'function') showToast(sbRes.message || 'Voucher redeemed!');
                         if (typeof load_wallet_and_vouchers === 'function') load_wallet_and_vouchers();
                         if (typeof refreshHeaderPointsPill === 'function') refreshHeaderPointsPill();
                         if (typeof updateProfileDropdown === 'function') updateProfileDropdown();
-                    } else {
-                        redeemBtn.disabled = false;
-                        if (typeof showToast === 'function') showToast((res && res.message) || 'Could not redeem points.');
+                        redeemVoucherViaGas(true, sbRes.code);
+                        return;
                     }
-                })
-                .withFailureHandler(function (err) {
-                    redeemBtn.disabled = false;
-                    redeemBtn.innerHTML = orig;
-                    var msg = window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'redeemPointsForRewardVoucher') : 'Unable to redeem voucher right now.';
-                    if (typeof showToast === 'function') showToast(msg);
-                })
-                .redeemPointsForRewardVoucher(customer.email, customer.sessionToken, cost);
+                    if (sbRes && !window.NexSbStage3Tx.isTransportError(sbRes) && (sbRes.error === 'insufficient_points' || sbRes.error === 'invalid_tier' || sbRes.error === 'rate_limited')) {
+                        redeemBtn.disabled = false;
+                        redeemBtn.innerHTML = orig;
+                        if (typeof showToast === 'function') showToast(sbRes.message || 'Could not redeem points.');
+                        return;
+                    }
+                    redeemVoucherViaGas(false, '');
+                });
+                return;
+            }
+            redeemVoucherViaGas(false, '');
         });
 
         var saveAdminBtn = document.getElementById('adminSaveLoyaltyTiersBtn');
