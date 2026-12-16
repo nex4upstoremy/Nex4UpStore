@@ -17952,6 +17952,7 @@ window.NexAsyncBtn = (function() {
                 connectAdminRealtime: connectAdminRealtime,
                 disconnectAdminRealtime: disconnectAdminRealtime,
                 fetchOrdersFast: fetchOrdersFast,
+                callAdminRpc: callAdminRpc,
                 fetchDashboardFast: fetchDashboardFast,
                 fetchAdminCacheFast: fetchAdminCacheFast,
                 invalidateLocalTabCache: invalidateLocalTabCache,
@@ -18656,6 +18657,159 @@ window.NexAsyncBtn = (function() {
                 cancelUnpaidOrder: cancelUnpaidOrder,
                 submitReviewWithReward: submitReviewWithReward,
                 recordOrderCheckoutEffects: recordOrderCheckoutEffects
+            };
+        })();
+
+        // ================================================================
+        // ⚡ STAGE 7 PHASE 4: ATOMIC CHECKOUT PLACEORDER, ROBUX FIFO & GIFT CODES
+        // ================================================================
+        window.NEX_ORDER_PROVIDER = window.NEX_ORDER_PROVIDER || 'supabase';
+        window.NexSbStage4Order = (function() {
+            function isEnabled() {
+                return window.NEX_ORDER_PROVIDER !== 'gas' && !!(window.NexSbChat && typeof window.NexSbChat.sbRpc === 'function');
+            }
+
+            function adminReady() {
+                return isEnabled() && !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady() && typeof window.NexSbAdmin.callAdminRpc === 'function');
+            }
+
+            function cleanEm(em) {
+                return window.NexSbChat && typeof window.NexSbChat.cleanEmail === 'function'
+                    ? window.NexSbChat.cleanEmail(em)
+                    : String(em || '').trim().toLowerCase();
+            }
+
+            function buildFormattedRequirements(itemsList, submittedReqs, reqsMap) {
+                var out = [];
+                var reqs = Array.isArray(submittedReqs) ? submittedReqs : [];
+                var items = Array.isArray(itemsList) ? itemsList : [];
+                var rMap = reqsMap || {};
+                for (var i = 0; i < reqs.length; i++) {
+                    var req = reqs[i] || {};
+                    var itemIdx = parseInt(req.itemIndex, 10) || 0;
+                    var item = items[itemIdx] || {};
+                    var pid = String(req.productId || item.id || '').trim();
+                    var cfg = rMap[pid] || {};
+                    var fieldsCfg = Array.isArray(cfg.fields) ? cfg.fields : [];
+                    var labelById = {};
+                    for (var fi = 0; fi < fieldsCfg.length; fi++) {
+                        if (fieldsCfg[fi] && fieldsCfg[fi].fieldId) {
+                            labelById[fieldsCfg[fi].fieldId] = fieldsCfg[fi].label || fieldsCfg[fi].fieldId;
+                        }
+                    }
+                    var rawUnits = Array.isArray(req.units) ? req.units : [];
+                    var fmtUnits = [];
+                    for (var ui = 0; ui < rawUnits.length; ui++) {
+                        var u = rawUnits[ui] || {};
+                        var vals = (u.values && typeof u.values === 'object') ? u.values : {};
+                        var keys = Object.keys(vals);
+                        var fmtFields = [];
+                        for (var ki = 0; ki < keys.length; ki++) {
+                            var fk = keys[ki];
+                            var fv = String(vals[fk] == null ? '' : vals[fk]).trim();
+                            if (fv !== '') {
+                                fmtFields.push({
+                                    fieldId: fk,
+                                    fieldLabel: labelById[fk] || fk,
+                                    submittedValue: fv
+                                });
+                            }
+                        }
+                        if (fmtFields.length > 0) {
+                            fmtUnits.push({ unitIndex: u.unitIndex || 0, fields: fmtFields });
+                        }
+                    }
+                    if (fmtUnits.length > 0) {
+                        var baseTitle = String(item.title || ('Product #' + pid));
+                        out.push({
+                            orderItemIndex: itemIdx,
+                            productId: pid,
+                            productTitle: baseTitle + (item.variantLabel ? ' (' + item.variantLabel + ')' : ''),
+                            quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+                            collectionMode: cfg.collectionMode === 'per_unit' ? 'per_unit' : 'per_order_item',
+                            units: fmtUnits
+                        });
+                    }
+                }
+                return out;
+            }
+
+            function getRobuxStockForCheckout(requestedRobux) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                return window.NexSbChat.sbRpc('nex4up_s7_get_robux_stock_for_checkout', {
+                    p_requested_robux: Math.max(0, parseInt(requestedRobux, 10) || 0)
+                }).then(function(res) {
+                    return res || { ok: false, error: 'rpc_unavailable' };
+                }).catch(function() {
+                    return { ok: false, error: 'rpc_unavailable' };
+                });
+            }
+
+            function placeOrderAtomic(orderPayload) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'rpc_unavailable' });
+                var em = cleanEm((orderPayload && orderPayload.customer_email) || (typeof customer !== 'undefined' && customer ? customer.email : ''));
+                if (!em) return Promise.resolve({ ok: false, error: 'no_email' });
+                var tokPromise = (window.NexSbStage3Tx && typeof window.NexSbStage3Tx.resolveToken === 'function')
+                    ? window.NexSbStage3Tx.resolveToken(em)
+                    : Promise.resolve('');
+                return tokPromise.then(function(tok) {
+                    if (!tok) return { ok: false, error: 'no_token' };
+                    var pl = Object.assign({}, orderPayload || {}, { customer_email: em });
+                    return window.NexSbChat.sbRpc('nex4up_s7_place_order_atomic', {
+                        p_order: pl,
+                        p_chat_token: tok
+                    }).then(function(res) {
+                        if (res && res.error === 'invalid_token' && window.NexSbChat.clearCachedToken) {
+                            window.NexSbChat.clearCachedToken(em);
+                        }
+                        return res || { ok: false, error: 'rpc_unavailable' };
+                    }).catch(function() {
+                        return { ok: false, error: 'rpc_unavailable' };
+                    });
+                });
+            }
+
+            function adminGetOrderRequirements(orderId) {
+                if (!adminReady()) return Promise.resolve({ ok: false, error: 'no_admin_token' });
+                return window.NexSbAdmin.callAdminRpc('nex4up_s7_admin_get_order_requirements', {
+                    p_order_id: String(orderId || '').trim()
+                });
+            }
+
+            function adminGetGiftCodesForOrder(orderId) {
+                if (!adminReady()) return Promise.resolve({ ok: false, error: 'no_admin_token' });
+                return window.NexSbAdmin.callAdminRpc('nex4up_s7_admin_get_gift_codes_for_order', {
+                    p_order_id: String(orderId || '').trim()
+                });
+            }
+
+            function adminAssignGiftCode(orderId, productId, codeValue, codeIndex) {
+                if (!adminReady()) return Promise.resolve({ ok: false, error: 'no_admin_token' });
+                return window.NexSbAdmin.callAdminRpc('nex4up_s7_admin_assign_gift_code', {
+                    p_order_id: String(orderId || '').trim(),
+                    p_product_id: String(productId || '').trim(),
+                    p_code_value: String(codeValue || '').trim(),
+                    p_code_index: parseInt(codeIndex, 10) || 0
+                });
+            }
+
+            function adminAutoExpireUnpaidOrders(olderThanHoursOpt) {
+                if (!adminReady()) return Promise.resolve({ ok: false, error: 'no_admin_token' });
+                return window.NexSbAdmin.callAdminRpc('nex4up_s7_admin_auto_expire_unpaid_orders', {
+                    p_older_than_hours: parseInt(olderThanHoursOpt, 10) || 24
+                });
+            }
+
+            return {
+                isEnabled: isEnabled,
+                adminReady: adminReady,
+                buildFormattedRequirements: buildFormattedRequirements,
+                getRobuxStockForCheckout: getRobuxStockForCheckout,
+                placeOrderAtomic: placeOrderAtomic,
+                adminGetOrderRequirements: adminGetOrderRequirements,
+                adminGetGiftCodesForOrder: adminGetGiftCodesForOrder,
+                adminAssignGiftCode: adminAssignGiftCode,
+                adminAutoExpireUnpaidOrders: adminAutoExpireUnpaidOrders
             };
         })();
                 // ================================================================
@@ -21749,6 +21903,8 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 openQRModal('PENDING', paidMethod, paidAmount);
 
                 var pendingResolved = false;
+                var sbAtomicPlaced = false;
+                var confirmedToastShown = false;
                 var sbOrderFxPayload = {
                     order_id: clientOrderId,
                     customer_email: customerData.email || '',
@@ -21762,7 +21918,135 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                     items_jsonb: itemsSnapshot,
                     requirements_jsonb: submittedRequirements || []
                 };
+                var sbFormattedReqs = (window.NexSbStage4Order && typeof window.NexSbStage4Order.buildFormattedRequirements === 'function')
+                    ? window.NexSbStage4Order.buildFormattedRequirements(itemsSnapshot, submittedRequirements, window._checkoutReqsMap)
+                    : [];
+                var sbAtomicOrderPayload = Object.assign({}, sbOrderFxPayload, {
+                    submission_token: customerData._submissionToken || '',
+                    customer_name: customerData.name || '',
+                    phone: customerData.phone || '',
+                    payment_method: getMethodLabel(paidMethod),
+                    method_key: paidMethod || 'mae',
+                    items_summary: itemsSummary,
+                    total_rm: Math.round(paidAmount * 100) / 100,
+                    _requirements: sbFormattedReqs,
+                    game_ids: gameIds || {},
+                    shipping_data: shippingData || {},
+                    has_physical_item: !!hasPhysicalItem,
+                    backorder_accepted: !!backorderAccepted
+                });
+
+                function syncQrAndPendingSession(orderId) {
+                    if (currentQROrderId === 'PENDING') {
+                        currentQROrderId = orderId;
+                        var idEl = document.getElementById('qrOrderId');
+                        if (idEl) idEl.textContent = orderId;
+                        if (currentQRMethodKey === 'sociabuzz' && document.getElementById('qrOverlay').classList.contains('open')) {
+                            loadQRForMethod('sociabuzz');
+                        }
+                    }
+                    if (!pendingResolved) {
+                        pendingResolved = true;
+                        if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(orderId);
+                    }
+                    if (!window._receiptUploadWaitingOrActive) {
+                        savePendingPaymentSession({
+                            orderId: orderId,
+                            method: paidMethod,
+                            amount: paidAmount,
+                            items: itemsSummary,
+                            email: customerData.email || '',
+                            createdAt: Date.now()
+                        });
+                    }
+                }
+
+                function finalizeCheckoutUi(orderId) {
+                    window._pendingOrderCreation = false;
+                    syncQrAndPendingSession(orderId);
+                    var uploadInFlight = !!window._receiptUploadWaitingOrActive;
+                    if (!uploadInFlight && !confirmedToastShown) {
+                        confirmedToastShown = true;
+                        showToast('✅ Order confirmed! Order ID: ' + orderId);
+                    }
+                    window._checkoutSubmissionToken = '';
+                    if (window.NexMarketingStudio && typeof window.NexMarketingStudio.trackConversionIfAttributed === 'function') {
+                        window.NexMarketingStudio.trackConversionIfAttributed(orderId, paidAmount);
+                    }
+                    cart = [];
+                    appliedPromo = null;
+                    if (typeof saveCartToStorage === 'function') saveCartToStorage();
+                    renderCart();
+                    loadGames();
+                    checkoutForm.reset();
+                    document.getElementById('promoFeedback').textContent = '';
+                    document.getElementById('gameIdFields').innerHTML = '';
+                    resetPaymentMethodSelector();
+                    ['shippingName','shippingPhone','shippingAddress','shippingCity','shippingState','shippingPostcode'].forEach(function(id) {
+                        var el = document.getElementById(id);
+                        if (el) el.value = '';
+                    });
+                    document.getElementById('shippingFormContainer').style.display = 'none';
+
+                    if (!uploadInFlight) {
+                        if (isAdmin) {
+                            loadOrders();
+                            loadAdvancedDashboard();
+                            loadPendingOrders();
+                        }
+                        if (customer) {
+                            loadMyOrders();
+                        }
+                    }
+                }
+
+                function placeOrderViaGas(backgroundOnly) {
+                    google.script.run
+                        .withSuccessHandler(function(orderId) {
+                            if (typeof _resolveGasOrder === 'function') _resolveGasOrder(orderId);
+                            if (backgroundOnly && sbAtomicPlaced) return;
+                            finalizeCheckoutUi(orderId);
+                        })
+                        .withFailureHandler(function(err) {
+                            if (typeof _resolveGasOrder === 'function') _resolveGasOrder(null);
+                            if (backgroundOnly && sbAtomicPlaced) return;
+                            window._pendingOrderCreation = false;
+                            if (!window._receiptUploadWaitingOrActive && !pendingResolved) {
+                                window._receiptUploadWaitingOrActive = false;
+                                if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(null);
+                                if (currentQROrderId === 'PENDING') {
+                                    window._qrAllowLater = true;
+                                    closeQRModal();
+                                }
+                            }
+                            if (window._sbRobuxStock && robuxUsedSnapshot > 0) {
+                                window._sbRobuxStock.available += robuxUsedSnapshot;
+                            }
+                            if (window._receiptUploadSuccessDone) return;
+                            appliedPromo = promoSnapshot;
+                            checkoutOverlay.classList.add('open');
+                            var errMsg = (err && err.message) ? err.message : 'Error placing order. Please try again.';
+                            var isConnOrTimeout = /unable to connect|timed out|timeout|network/i.test(String(errMsg));
+                            if (isConnOrTimeout) {
+                                checkoutError.textContent = 'Connection timed out while confirming your order. Please check My Orders or Pending Payments before retrying so you do not create a duplicate order.';
+                                if (customer && typeof loadMyOrders === 'function') {
+                                    try { loadMyOrders(); } catch (_) {}
+                                }
+                            } else {
+                                checkoutError.textContent = errMsg;
+                                if (String(errMsg).toLowerCase().indexOf('duplicate') === -1) {
+                                    window._checkoutSubmissionToken = 'SUB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+                                }
+                            }
+                            console.error(err);
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
+                        })
+                        .placeOrder(gasCustomerData, items, total2, promoData, gameIds, paidMethod, pointsToRedeem, shippingData, hasPhysicalItem, agentCodeFromUrl || '', backorderAccepted, submittedRequirements);
+                }
+
                 var commitOrderEffectsFast = function() {
+                    if (sbAtomicPlaced) return;
                     if (!window.NexSbStage3Tx || !window.NexSbStage3Tx.isEnabled()) return;
                     if (!sbOrderFxPayload.promo_code && !sbOrderFxPayload.points_redeemed && !sbOrderFxPayload.subtotal_rm) return;
                     window.NexSbStage3Tx.recordOrderCheckoutEffects(sbOrderFxPayload).then(function(fxRes) {
@@ -21773,6 +22057,57 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                         }
                     });
                 };
+
+                if (window.NexSbStage4Order && window.NexSbStage4Order.isEnabled()) {
+                    window.NexSbStage4Order.placeOrderAtomic(sbAtomicOrderPayload).then(function(sbAtRes) {
+                        if (sbAtRes && sbAtRes.ok && sbAtRes.success) {
+                            sbAtomicPlaced = true;
+                            if (typeof sbAtRes.newPointsBalance === 'number' && typeof customer !== 'undefined' && customer) {
+                                customer.points = parseInt(sbAtRes.newPointsBalance, 10) || 0;
+                                try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                                if (typeof applyCustomerPointsBalance === 'function') applyCustomerPointsBalance(customer.points);
+                            }
+                            finalizeCheckoutUi(clientOrderId);
+                            placeOrderViaGas(true);
+                            return;
+                        }
+                        if (sbAtRes && sbAtRes.error === 'robux_shortage') {
+                            window._pendingOrderCreation = false;
+                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(null);
+                            if (typeof _resolveGasOrder === 'function') _resolveGasOrder(null);
+                            window._qrAllowLater = true;
+                            closeQRModal();
+                            checkoutOverlay.classList.add('open');
+                            showRobuxBackorderModal(robuxRequiredNow, sbAtRes.available || 0, function(accepted) {
+                                if (accepted) doPlaceOrder(true);
+                            });
+                            return;
+                        }
+                        if (window.NexSbStage2 && typeof window.NexSbStage2.registerPendingOrderFast === 'function') {
+                            window.NexSbStage2.registerPendingOrderFast({
+                                order_id: clientOrderId,
+                                customer_email: customerData.email || '',
+                                customer_name: customerData.name || '',
+                                phone: customerData.phone || '',
+                                payment_method: getMethodLabel(paidMethod),
+                                method_key: paidMethod || 'mae',
+                                items_summary: itemsSummary,
+                                total_rm: paidAmount
+                            }).then(function(sbReg) {
+                                if (sbReg && sbReg.ok) {
+                                    window._pendingOrderCreation = false;
+                                    syncQrAndPendingSession(clientOrderId);
+                                }
+                                commitOrderEffectsFast();
+                            });
+                        } else {
+                            commitOrderEffectsFast();
+                        }
+                        placeOrderViaGas(false);
+                    });
+                    return;
+                }
+
                 if (window.NexSbStage2 && typeof window.NexSbStage2.registerPendingOrderFast === 'function') {
                     window.NexSbStage2.registerPendingOrderFast({
                         order_id: clientOrderId,
@@ -21784,130 +22119,17 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                         items_summary: itemsSummary,
                         total_rm: paidAmount
                     }).then(function(sbReg) {
-                        if (sbReg && sbReg.ok && !pendingResolved) {
-                            pendingResolved = true;
+                        if (sbReg && sbReg.ok) {
                             window._pendingOrderCreation = false;
-                            if (currentQROrderId === 'PENDING') {
-                                currentQROrderId = clientOrderId;
-                                var idEl = document.getElementById('qrOrderId');
-                                if (idEl) idEl.textContent = clientOrderId;
-                                if (currentQRMethodKey === 'sociabuzz' && document.getElementById('qrOverlay').classList.contains('open')) {
-                                    loadQRForMethod('sociabuzz');
-                                }
-                            }
-                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(clientOrderId);
-                            savePendingPaymentSession({
-                                orderId: clientOrderId,
-                                method: paidMethod,
-                                amount: paidAmount,
-                                items: itemsSummary,
-                                email: customerData.email || '',
-                                createdAt: Date.now()
-                            });
-                            commitOrderEffectsFast();
-                        } else {
-                            commitOrderEffectsFast();
+                            syncQrAndPendingSession(clientOrderId);
                         }
+                        commitOrderEffectsFast();
                     });
                 } else {
                     commitOrderEffectsFast();
                 }
 
-                google.script.run
-                    .withSuccessHandler(function(orderId) {
-                        window._pendingOrderCreation = false;
-                        if (typeof _resolveGasOrder === 'function') _resolveGasOrder(orderId);
-                        if (currentQROrderId === 'PENDING') {
-                            currentQROrderId = orderId;
-                            var idEl = document.getElementById('qrOrderId');
-                            if (idEl) idEl.textContent = orderId;
-                            if (currentQRMethodKey === 'sociabuzz' && document.getElementById('qrOverlay').classList.contains('open')) {
-                                loadQRForMethod('sociabuzz');
-                            }
-                        }
-                        var uploadInFlight = !!window._receiptUploadWaitingOrActive;
-                        if (!pendingResolved) {
-                            pendingResolved = true;
-                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(orderId);
-                        }
-                        if (!uploadInFlight) {
-                            showToast('✅ Order confirmed! Order ID: ' + orderId);
-                        }
-                        window._checkoutSubmissionToken = '';
-                        if (!uploadInFlight) {
-                            savePendingPaymentSession({
-                                orderId: orderId,
-                                method: paidMethod,
-                                amount: paidAmount,
-                                items: itemsSummary,
-                                email: customerData.email || '',
-                                createdAt: Date.now()
-                            });
-                        }
-                        if (window.NexMarketingStudio && typeof window.NexMarketingStudio.trackConversionIfAttributed === 'function') {
-                            window.NexMarketingStudio.trackConversionIfAttributed(orderId, paidAmount);
-                        }
-                        cart = [];
-                        appliedPromo = null;
-                        if (typeof saveCartToStorage === 'function') saveCartToStorage();
-                        renderCart();
-                        loadGames();
-                        checkoutForm.reset();
-                        document.getElementById('promoFeedback').textContent = '';
-                        document.getElementById('gameIdFields').innerHTML = '';
-                        resetPaymentMethodSelector();
-                        ['shippingName','shippingPhone','shippingAddress','shippingCity','shippingState','shippingPostcode'].forEach(function(id) {
-                            var el = document.getElementById(id);
-                            if (el) el.value = '';
-                        });
-                        document.getElementById('shippingFormContainer').style.display = 'none';
-
-                        if (!uploadInFlight) {
-                            if (isAdmin) {
-                                loadOrders();
-                                loadAdvancedDashboard();
-                                loadPendingOrders();
-                            }
-                            if (customer) {
-                                loadMyOrders();
-                            }
-                        }
-                    })
-                    .withFailureHandler(function(err) {
-                        window._pendingOrderCreation = false;
-                        if (typeof _resolveGasOrder === 'function') _resolveGasOrder(null);
-                        if (!window._receiptUploadWaitingOrActive && !pendingResolved) {
-                            window._receiptUploadWaitingOrActive = false;
-                            if (typeof _resolvePendingOrder === 'function') _resolvePendingOrder(null);
-                            if (currentQROrderId === 'PENDING') {
-                                window._qrAllowLater = true;
-                                closeQRModal();
-                            }
-                        }
-                        if (window._sbRobuxStock && robuxUsedSnapshot > 0) {
-                            window._sbRobuxStock.available += robuxUsedSnapshot;
-                        }
-                        if (window._receiptUploadSuccessDone) return;
-                        appliedPromo = promoSnapshot;
-                        checkoutOverlay.classList.add('open');
-                        var errMsg = (err && err.message) ? err.message : 'Error placing order. Please try again.';
-                        var isConnOrTimeout = /unable to connect|timed out|timeout|network/i.test(String(errMsg));
-                        if (isConnOrTimeout) {
-                            checkoutError.textContent = 'Connection timed out while confirming your order. Please check My Orders or Pending Payments before retrying so you do not create a duplicate order.';
-                            if (customer && typeof loadMyOrders === 'function') {
-                                try { loadMyOrders(); } catch (_) {}
-                            }
-                        } else {
-                            checkoutError.textContent = errMsg;
-                            if (String(errMsg).toLowerCase().indexOf('duplicate') === -1) {
-                                window._checkoutSubmissionToken = 'SUB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-                            }
-                        }
-                        console.error(err);
-                        submitBtn.disabled = false;
-                        submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
-                    })
-                    .placeOrder(gasCustomerData, items, total2, promoData, gameIds, paidMethod, pointsToRedeem, shippingData, hasPhysicalItem, agentCodeFromUrl || '', backorderAccepted, submittedRequirements);
+                placeOrderViaGas(false);
             }
 
             if (robuxRequiredNow > 0) {
@@ -21926,28 +22148,42 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 } else {
                     submitBtn.disabled = true;
                     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking stock...';
-                    google.script.run
-                        .withSuccessHandler(function(stock) {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
-                            if (stock && stock.success) {
-                                window._sbRobuxStock = stock;
-                                window._sbRobuxStockAt = Date.now();
+                    var handleRobuxStockResult = function(stock) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
+                        if (stock && stock.success) {
+                            window._sbRobuxStock = stock;
+                            window._sbRobuxStockAt = Date.now();
+                        }
+                        if (stock && stock.success && stock.available < robuxRequiredNow) {
+                            showRobuxBackorderModal(robuxRequiredNow, stock.available, function(accepted) {
+                                if (accepted) doPlaceOrder(true);
+                            });
+                        } else {
+                            doPlaceOrder(false);
+                        }
+                    };
+                    var checkRobuxViaGas = function() {
+                        google.script.run
+                            .withSuccessHandler(handleRobuxStockResult)
+                            .withFailureHandler(function(err) {
+                                submitBtn.disabled = false;
+                                submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
+                                checkoutError.textContent = (window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'getRobuxStockForCheckout') : 'Could not verify Robux stock right now. Please try again.');
+                            })
+                            .getRobuxStockForCheckout(robuxRequiredNow);
+                    };
+                    if (window.NexSbStage4Order && window.NexSbStage4Order.isEnabled()) {
+                        window.NexSbStage4Order.getRobuxStockForCheckout(robuxRequiredNow).then(function(sbStock) {
+                            if (sbStock && sbStock.ok && sbStock.success) {
+                                handleRobuxStockResult(sbStock);
+                                return;
                             }
-                            if (stock && stock.success && stock.available < robuxRequiredNow) {
-                                showRobuxBackorderModal(robuxRequiredNow, stock.available, function(accepted) {
-                                    if (accepted) doPlaceOrder(true);
-                                });
-                            } else {
-                                doPlaceOrder(false);
-                            }
-                        })
-                        .withFailureHandler(function(err) {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
-                            checkoutError.textContent = (window.NexErrorHandler ? window.NexErrorHandler.toCustomerMessage(err, 'getRobuxStockForCheckout') : 'Could not verify Robux stock right now. Please try again.');
-                        })
-                        .getRobuxStockForCheckout(robuxRequiredNow);
+                            checkRobuxViaGas();
+                        });
+                    } else {
+                        checkRobuxViaGas();
+                    }
                 }
             } else {
                 doPlaceOrder(false);
@@ -24310,20 +24546,45 @@ function run_auto_expire_unpaid_admin(triggerBtn) {
     if (!confirm('Cancel all "Awaiting Payment" orders older than 24 hours (with no uploaded receipt) and restore their stock/Robux/points?')) return;
     var origHtml = triggerBtn ? triggerBtn.innerHTML : '';
     if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Cleaning...'; }
-    google.script.run
-        .withSuccessHandler(function(res) {
-            if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
-            showToast((res && res.message) || 'Cleanup complete.');
-            loadOrders();
-            loadPendingOrders();
-            loadAdvancedDashboard();
-            loadGames();
-        })
-        .withFailureHandler(function(err) {
-            if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
-            showToast('Cleanup error: ' + err.message);
-        })
-        .autoExpireUnpaidOrders(24);
+    var expireViaGas = function(backgroundOnly) {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+            if (!backgroundOnly && triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+            return;
+        }
+        google.script.run
+            .withSuccessHandler(function(res) {
+                if (backgroundOnly) return;
+                if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+                showToast((res && res.message) || 'Cleanup complete.');
+                loadOrders();
+                loadPendingOrders();
+                loadAdvancedDashboard();
+                loadGames();
+            })
+            .withFailureHandler(function(err) {
+                if (backgroundOnly) return;
+                if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+                showToast('Cleanup error: ' + err.message);
+            })
+            .autoExpireUnpaidOrders(24);
+    };
+    if (window.NexSbStage4Order && window.NexSbStage4Order.adminReady()) {
+        window.NexSbStage4Order.adminAutoExpireUnpaidOrders(24).then(function(sbRes) {
+            if (sbRes && sbRes.ok && sbRes.success) {
+                if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = origHtml; }
+                showToast(sbRes.message || 'Cleanup complete.');
+                loadOrders();
+                loadPendingOrders();
+                loadAdvancedDashboard();
+                loadGames();
+                expireViaGas(true);
+                return;
+            }
+            expireViaGas(false);
+        });
+        return;
+    }
+    expireViaGas(false);
 }
 
 function exportOrdersAccountingCsv() {
@@ -28109,77 +28370,118 @@ html += '<span class="genre-label"><i class="fas ' + icon + '"></i> ' + safeGenr
             document.getElementById('manageCodesOrderId').textContent = 'Order: ' + orderId;
             const list = document.getElementById('manageCodesList');
             list.innerHTML = '<p style="color:#8aa1c0;">Loading...</p>';
-            
-            google.script.run
-                .withSuccessHandler(function(giftCodes) {
-                    const items = String(itemsStr).split(',').map(s => s.trim());
-                    let html = '';
-                    
-                    items.forEach(item => {
-                        const match = item.match(/^(.*?)\s*×\s*(\d+)$/);
-                        if (!match) return;
-                        const title = match[1].trim();
-                        const qty = parseInt(match[2]) || 1;
-                        const game = allGames.find(g => g.title === title);
-                        
-                        if (game && game.productType === 'gift_code') {
-                            // Find all existing codes for this product, sorted by assignment time
-                            const existingCodes = giftCodes
-                                .filter(c => String(c['Product ID']) === String(game.id))
-                                .sort((a, b) => new Date(a['Assigned At'] || 0) - new Date(b['Assigned At'] || 0));
-                            
-                            for (let i = 0; i < qty; i++) {
-                                const existing = existingCodes[i];
-                                const isSent = existing && existing.Status === 'Sent';
-                                const inputId = `code_${game.id}_${i}`;
-                                
-                                html += `
-                                    <div style="margin-bottom:15px; padding:15px; background:#0b0e14; border:1px solid #2a3a52; border-radius:12px;">
-                                        <h4 style="color:#e8edf5; margin-bottom:8px;">${title} ${qty > 1 ? `(Item ${i+1} of ${qty})` : ''}</h4>
-                                        ${existing ? `<p style="font-size:12px; margin-bottom:8px;">Status: <span style="color:${isSent ? '#4caf50' : '#ffa726'}; font-weight:bold;">${existing.Status}</span></p>` : ''}
-                                        <div style="display:flex; gap:10px; margin-top:10px;">
-                                            <input type="text" id="${inputId}" value="${existing ? existing['Redemption Code'] : ''}" placeholder="Paste code here" style="flex:1; padding:10px; background:#121821; border:1px solid #1e2a3a; border-radius:8px; color:#fff;" />
-                                            <button onclick="submitGiftCode('${orderId}', '${game.id}', '${inputId}', ${i})" style="padding:10px 20px; background:#f7d875; border:none; border-radius:8px; font-weight:bold; cursor:pointer; color:#0b0e14;">SEND CODE</button>
-                                        </div>
+
+            var renderGiftCodesModalList = function(giftCodes) {
+                const items = String(itemsStr).split(',').map(s => s.trim());
+                let html = '';
+
+                items.forEach(item => {
+                    const match = item.match(/^(.*?)\s*×\s*(\d+)$/);
+                    if (!match) return;
+                    const title = match[1].trim();
+                    const qty = parseInt(match[2]) || 1;
+                    const game = allGames.find(g => g.title === title);
+
+                    if (game && game.productType === 'gift_code') {
+                        const existingCodes = (giftCodes || [])
+                            .filter(c => String(c['Product ID']) === String(game.id))
+                            .sort((a, b) => new Date(a['Assigned At'] || 0) - new Date(b['Assigned At'] || 0));
+
+                        for (let i = 0; i < qty; i++) {
+                            const existing = existingCodes[i];
+                            const isSent = existing && existing.Status === 'Sent';
+                            const inputId = `code_${game.id}_${i}`;
+
+                            html += `
+                                <div style="margin-bottom:15px; padding:15px; background:#0b0e14; border:1px solid #2a3a52; border-radius:12px;">
+                                    <h4 style="color:#e8edf5; margin-bottom:8px;">${title} ${qty > 1 ? `(Item ${i+1} of ${qty})` : ''}</h4>
+                                    ${existing ? `<p style="font-size:12px; margin-bottom:8px;">Status: <span style="color:${isSent ? '#4caf50' : '#ffa726'}; font-weight:bold;">${existing.Status}</span></p>` : ''}
+                                    <div style="display:flex; gap:10px; margin-top:10px;">
+                                        <input type="text" id="${inputId}" value="${existing ? existing['Redemption Code'] : ''}" placeholder="Paste code here" style="flex:1; padding:10px; background:#121821; border:1px solid #1e2a3a; border-radius:8px; color:#fff;" />
+                                        <button onclick="submitGiftCode('${orderId}', '${game.id}', '${inputId}', ${i})" style="padding:10px 20px; background:#f7d875; border:none; border-radius:8px; font-weight:bold; cursor:pointer; color:#0b0e14;">SEND CODE</button>
                                     </div>
-                                `;
-                            }
+                                </div>
+                            `;
                         }
-                    });
-                    list.innerHTML = html || '<p style="color:#8aa1c0;">No gift code products in this order.</p>';
-                })
-                .getGiftCodesForOrder(orderId);
+                    }
+                });
+                list.innerHTML = html || '<p style="color:#8aa1c0;">No gift code products in this order.</p>';
+            };
+
+            var fetchGiftCodesViaGas = function() {
+                google.script.run
+                    .withSuccessHandler(renderGiftCodesModalList)
+                    .getGiftCodesForOrder(orderId);
+            };
+            if (window.NexSbStage4Order && window.NexSbStage4Order.adminReady()) {
+                window.NexSbStage4Order.adminGetGiftCodesForOrder(orderId).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success && Array.isArray(sbRes.giftCodes) && sbRes.giftCodes.length > 0) {
+                        renderGiftCodesModalList(sbRes.giftCodes);
+                        return;
+                    }
+                    fetchGiftCodesViaGas();
+                });
+                return;
+            }
+            fetchGiftCodesViaGas();
         }
 
         function submitGiftCode(orderId, productId, inputId, codeIndex) {
             const codeInput = document.getElementById(inputId);
             const code = codeInput.value.trim();
             if (!code) { alert('Please enter a code'); return; }
-            
+
             const btn = codeInput.nextElementSibling;
             btn.textContent = 'Sending...';
             btn.disabled = true;
-            
-            google.script.run
-                .withSuccessHandler(res => {
-                    btn.textContent = 'SEND CODE';
-                    btn.disabled = false;
-                    if (res.success) {
+
+            var assignCodeViaGas = function(backgroundOnly) {
+                google.script.run
+                    .withSuccessHandler(res => {
+                        if (backgroundOnly) return;
+                        btn.textContent = 'SEND CODE';
+                        btn.disabled = false;
+                        if (res.success) {
+                            showToast('Code sent successfully!');
+                            loadOrders();
+                            const btnElement = document.querySelector(`.manage-codes-btn[data-orderid="${orderId}"]`);
+                            if (btnElement) openManageCodesModal(orderId, btnElement.dataset.items);
+                        } else {
+                            showToast(res.message);
+                        }
+                    })
+                    .withFailureHandler(err => {
+                        if (backgroundOnly) return;
+                        btn.textContent = 'SEND CODE';
+                        btn.disabled = false;
+                        showToast('Error: ' + err.message);
+                    })
+                    .processGiftCodeAssignment(orderId, productId, code, codeIndex);
+            };
+
+            if (window.NexSbStage4Order && window.NexSbStage4Order.adminReady()) {
+                window.NexSbStage4Order.adminAssignGiftCode(orderId, productId, code, codeIndex).then(function(sbRes) {
+                    if (sbRes && sbRes.ok && sbRes.success) {
+                        btn.textContent = 'SEND CODE';
+                        btn.disabled = false;
                         showToast('Code sent successfully!');
-                        loadOrders(); // Refresh list
-                        // Re-open the modal to show the updated "Sent" status
+                        loadOrders();
                         const btnElement = document.querySelector(`.manage-codes-btn[data-orderid="${orderId}"]`);
                         if (btnElement) openManageCodesModal(orderId, btnElement.dataset.items);
-                    } else {
-                        showToast(res.message);
+                        assignCodeViaGas(true);
+                        return;
                     }
-                })
-                .withFailureHandler(err => {
-                    btn.textContent = 'SEND CODE';
-                    btn.disabled = false;
-                    showToast('Error: ' + err.message);
-                })
-                .processGiftCodeAssignment(orderId, productId, code, codeIndex);
+                    if (sbRes && (sbRes.error === 'duplicate_code' || sbRes.error === 'invalid_args' || sbRes.error === 'order_not_found')) {
+                        btn.textContent = 'SEND CODE';
+                        btn.disabled = false;
+                        showToast(sbRes.message || 'Could not assign code.');
+                        return;
+                    }
+                    assignCodeViaGas(false);
+                });
+                return;
+            }
+            assignCodeViaGas(false);
         }
 
         document.getElementById('closeManageCodesBtn').addEventListener('click', function() {
@@ -37395,15 +37697,30 @@ function openAdminOrderDetailModal(orderId) {
     _bindAdminOrderDetailCopyButtons(document.getElementById('adminOrderDetailReqsContainer'));
     overlay.classList.add('open');
 
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-            .withSuccessHandler(function (res) {
-                var rc = document.getElementById('adminOrderDetailReqsContainer');
-                if (!rc || !res || !res.success) return;
-                rc.innerHTML = _buildAdminReqDetailsHtml(res.items || [], res.legacyFields || []);
+    var fetchOrderReqsViaGas = function() {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    var rc = document.getElementById('adminOrderDetailReqsContainer');
+                    if (!rc || !res || !res.success) return;
+                    rc.innerHTML = _buildAdminReqDetailsHtml(res.items || [], res.legacyFields || []);
+                    _bindAdminOrderDetailCopyButtons(rc);
+                })
+                .getOrderRequirements(orderId, '', window._nexAdminPwdSession || '');
+        }
+    };
+    if (window.NexSbStage4Order && window.NexSbStage4Order.adminReady()) {
+        window.NexSbStage4Order.adminGetOrderRequirements(orderId).then(function(sbRes) {
+            var rc = document.getElementById('adminOrderDetailReqsContainer');
+            if (rc && sbRes && sbRes.ok && sbRes.success) {
+                rc.innerHTML = _buildAdminReqDetailsHtml(sbRes.items || [], sbRes.legacyFields || []);
                 _bindAdminOrderDetailCopyButtons(rc);
-            })
-            .getOrderRequirements(orderId, '', window._nexAdminPwdSession || '');
+                return;
+            }
+            fetchOrderReqsViaGas();
+        });
+    } else {
+        fetchOrderReqsViaGas();
     }
 }
 
