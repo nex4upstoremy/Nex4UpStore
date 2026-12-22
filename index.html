@@ -18856,7 +18856,50 @@ window.NexAsyncBtn = (function() {
                 }
             }
 
-            return { isEnabled: isEnabled, saveProduct: saveProduct, applySaved: applySaved };
+            // Promo codes: Supabase is the main copy. GAS only gets a backup after Supabase confirms.
+            var PROMO_RPC = {
+                save: function(arg) { return ['nex4up_s8_admin_save_promo', { p_promo: arg }]; },
+                remove: function(arg) { return ['nex4up_s8_admin_delete_promo', { p_code: arg }]; },
+                history: function(arg) { return ['nex4up_s8_admin_promo_history', { p_code: arg }]; }
+            };
+
+            function promoViaGas(kind, arg, onOk, onFail) {
+                var pwd = window._nexAdminPwdSession || '';
+                var run = google.script.run.withSuccessHandler(onOk).withFailureHandler(onFail);
+                if (kind === 'save') run.saveAdminPromoCodeV2(arg, pwd);
+                else if (kind === 'remove') run.deleteAdminPromoCode(arg, pwd);
+                else run.getCouponRedemptionHistory(arg, pwd);
+            }
+
+            function promoAction(kind, arg, done) {
+                var isWrite = (kind === 'save' || kind === 'remove');
+                function gasOnly() {
+                    promoViaGas(kind, arg, done, function(err) {
+                        done({ success: false, message: (err && err.message) || 'Could not connect. Please try again.' });
+                    });
+                }
+                if (window.NEX_ADMIN_CATALOG_PROVIDER === 'gas') { gasOnly(); return; }
+                if (!isEnabled()) {
+                    if (isWrite) done({ success: false, message: 'Still connecting. Wait a few seconds and try again, or sign in as admin again.' });
+                    else gasOnly();
+                    return;
+                }
+                var call = PROMO_RPC[kind](arg);
+                window.NexSbAdmin.callAdminRpc(call[0], call[1]).then(function(r) {
+                    if (r && r.ok) {
+                        done(r);
+                        if (isWrite) {
+                            var warn = function() { showToast('⚠️ Live on the store, but the Google Sheet backup was not updated.'); };
+                            promoViaGas(kind, arg, function(g) { if (!g || g.success === false) warn(); }, warn);
+                        }
+                        return;
+                    }
+                    if (!isWrite || (r && r.code === 'PGRST202')) { gasOnly(); return; }
+                    done({ success: false, message: (r && r.message) || 'Not saved. Please try again.' });
+                });
+            }
+
+            return { isEnabled: isEnabled, saveProduct: saveProduct, applySaved: applySaved, promoAction: promoAction };
         })();
                 // ================================================================
         // 🛡 HARD GUARD: admin login overlay can only open in ADMIN mode
@@ -31936,7 +31979,7 @@ function renderAdminPromoCodesPayload(res) {
             if (!box) return;
             box.style.display = 'block';
             box.innerHTML = '<div style="color:#91A0B5;font-size:12.5px;"><i class="fas fa-spinner fa-spin"></i> Loading redemption audit for ' + escapeHtmlForAdmin(b.dataset.code) + '...</div>';
-            google.script.run.withSuccessHandler(function(r) {
+            window.NexSbStage5Admin.promoAction('history', b.dataset.code, function(r) {
                 var rows = (r && r.redemptions) || [];
                 if (rows.length === 0) {
                     box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#E8C568;">Redemption History: ' + escapeHtmlForAdmin(b.dataset.code) + '</strong><button type="button" onclick="this.closest(\'#adminCouponHistoryBox\').style.display=\'none\'" style="background:none;border:none;color:#91A0B5;cursor:pointer;">Close</button></div><p style="color:#91A0B5;font-size:12.5px;margin:8px 0 0;">No redemptions recorded yet.</p>';
@@ -31947,7 +31990,7 @@ function renderAdminPromoCodesPayload(res) {
                     rows.map(function(row) {
                         return '<tr><td>' + escapeHtmlForAdmin(row.email) + '</td><td>' + escapeHtmlForAdmin(row.orderId) + '</td><td>RM ' + (parseFloat(row.discountAmount) || 0).toFixed(2) + '</td><td>' + escapeHtmlForAdmin(row.status) + '</td><td>' + escapeHtmlForAdmin(row.usedAt) + '</td></tr>';
                     }).join('') + '</tbody></table>';
-            }).getCouponRedemptionHistory(b.dataset.code, window._nexAdminPwdSession || '');
+            });
         });
     });
 
@@ -31956,20 +31999,20 @@ function renderAdminPromoCodesPayload(res) {
             var item = (window._adminPromoCache || []).find(function(x) { return x.code === b.dataset.code; });
             if (!item) return;
             var upd = Object.assign({}, item, { usageLimit: parseInt(b.dataset.next, 10) });
-            google.script.run.withSuccessHandler(function(r) {
+            window.NexSbStage5Admin.promoAction('save', upd, function(r) {
                 showToast((r && r.message) || 'Updated coupon');
                 loadAdminPromoCodes(true);
-            }).saveAdminPromoCodeV2(upd, window._nexAdminPwdSession || '');
+            });
         });
     });
 
     container.querySelectorAll('.del-promo-btn').forEach(function(b) {
         b.addEventListener('click', function() {
             if (!confirm('Delete promo code "' + b.dataset.code + '"?')) return;
-            google.script.run.withSuccessHandler(function(r) {
+            window.NexSbStage5Admin.promoAction('remove', b.dataset.code, function(r) {
                 showToast((r && r.message) || 'Deleted');
                 loadAdminPromoCodes(true);
-            }).deleteAdminPromoCode(b.dataset.code, window._nexAdminPwdSession || '');
+            });
         });
     });
 }
@@ -31987,6 +32030,7 @@ function loadAdminPromoCodes(forceRefreshOpt) {
             })
             .getAdminPromoCodesV2(window._nexAdminPwdSession || '');
     }
+    function loadPromosFallback() {
     if (!forceRefresh && window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady() && typeof window.NexSbAdmin.fetchAdminCacheFast === 'function') {
         window.NexSbAdmin.fetchAdminCacheFast('admin_promos').then(function(sbRes) {
             if (sbRes && sbRes.ok && sbRes.payload && (Array.isArray(sbRes.payload) || sbRes.payload.success)) {
@@ -31998,6 +32042,15 @@ function loadAdminPromoCodes(forceRefreshOpt) {
         return;
     }
     loadPromosFromGas();
+    }
+    if (window.NexSbStage5Admin && window.NexSbStage5Admin.isEnabled()) {
+        window.NexSbAdmin.callAdminRpc('nex4up_s8_admin_list_promos', {}).then(function(r) {
+            if (r && r.ok) renderAdminPromoCodesPayload(r);
+            else loadPromosFallback();
+        });
+        return;
+    }
+    loadPromosFallback();
 }
 
 document.getElementById('adminPromoForm')?.addEventListener('submit', function(e) {
@@ -32014,7 +32067,7 @@ document.getElementById('adminPromoForm')?.addEventListener('submit', function(e
         allowedUsers: document.getElementById('promoMgrAllowedUsers')?.value || '',
         description: document.getElementById('promoMgrDescription')?.value || ''
     };
-    google.script.run.withSuccessHandler(function(res) {
+    window.NexSbStage5Admin.promoAction('save', payload, function(res) {
         showToast((res && res.message) || 'Saved coupon.');
         if (res && res.success) {
             document.getElementById('adminPromoForm').reset();
@@ -32023,7 +32076,7 @@ document.getElementById('adminPromoForm')?.addEventListener('submit', function(e
             if (document.getElementById('promoMgrAllowedWrap')) document.getElementById('promoMgrAllowedWrap').style.display = 'none';
             loadAdminPromoCodes();
         }
-    }).saveAdminPromoCodeV2(payload, window._nexAdminPwdSession || '');
+    });
 });
 
 // 4. Connect Sidebar Click to load Sales Team Admin view
