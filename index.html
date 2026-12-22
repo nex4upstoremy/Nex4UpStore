@@ -18812,6 +18812,52 @@ window.NexAsyncBtn = (function() {
                 adminAutoExpireUnpaidOrders: adminAutoExpireUnpaidOrders
             };
         })();
+
+        // ================================================================
+        // ⚡ STAGE 5A: ADMIN PRODUCTS SAVE TO SUPABASE FIRST (GAS = BACKUP COPY)
+        // Rollback: window.NEX_ADMIN_CATALOG_PROVIDER = 'gas'
+        // ================================================================
+        window.NEX_ADMIN_CATALOG_PROVIDER = window.NEX_ADMIN_CATALOG_PROVIDER || 'supabase';
+        window.NexSbStage5Admin = (function() {
+            var LIVE_FIELDS = ['title', 'category', 'price', 'cost', 'discount', 'quantity', 'description', 'image', 'badge', 'gameType', 'firstPurchaseDiscountEligible', 'isOnline'];
+
+            function isEnabled() {
+                return window.NEX_ADMIN_CATALOG_PROVIDER !== 'gas' && !!(window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady() && typeof window.NexSbAdmin.callAdminRpc === 'function');
+            }
+
+            // Resolves { ok: true } only after Supabase confirms the save.
+            function saveProduct(productId, data) {
+                if (!isEnabled()) return Promise.resolve({ ok: false, error: 'not_enabled' });
+                var patch = {};
+                for (var i = 0; i < LIVE_FIELDS.length; i++) {
+                    var k = LIVE_FIELDS[i];
+                    if (data && data[k] !== undefined) patch[k] = data[k];
+                }
+                return window.NexSbAdmin.callAdminRpc('nex4up_s8_admin_save_product', {
+                    p_product_id: productId,
+                    p_patch: patch
+                }).then(function(r) {
+                    return r || { ok: false, error: 'no_response' };
+                }).catch(function() {
+                    return { ok: false, error: 'network_error' };
+                });
+            }
+
+            // Shows the confirmed values in the open page without a reload.
+            function applySaved(game, res, data) {
+                if (!game || !res || !res.product) return;
+                for (var i = 0; i < LIVE_FIELDS.length; i++) {
+                    var k = LIVE_FIELDS[i];
+                    if (k !== 'cost' && res.product[k] !== undefined) game[k] = res.product[k];
+                }
+                if (data && data.cost !== undefined) game.cost = data.cost;
+                if (game.requirementsConfig && typeof game.requirementsConfig === 'object') {
+                    game.requirementsConfig.isOnline = game.isOnline;
+                }
+            }
+
+            return { isEnabled: isEnabled, saveProduct: saveProduct, applySaved: applySaved };
+        })();
                 // ================================================================
         // 🛡 HARD GUARD: admin login overlay can only open in ADMIN mode
         // ================================================================
@@ -23897,24 +23943,47 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 return;
             }
 
-            google.script.run
-                .withSuccessHandler(function(res) {
-                    if (res && res.success === false) {
+            function toggleViaGas(isBackupCopy) {
+                google.script.run
+                    .withSuccessHandler(function(res) {
+                        if (isBackupCopy) {
+                            if (res && res.success === false) showToast('⚠️ Live on the store, but the Google Sheet backup was not updated.');
+                            return;
+                        }
+                        if (res && res.success === false) {
+                            applyLocalStatus(prevOnline);
+                            showToast('❌ ' + (res.message || 'Could not update product status.'));
+                            return;
+                        }
+                        var serverOnline = (res && res.isOnline !== undefined) ? !!res.isOnline : nextOnline;
+                        applyLocalStatus(serverOnline);
+                        showToast(serverOnline
+                            ? ('🟢 "' + game.title + '" is now ONLINE in storefront.')
+                            : ('⚪ "' + game.title + '" is now OFFLINE (hidden from storefront).'));
+                    })
+                    .withFailureHandler(function(err) {
+                        if (isBackupCopy) {
+                            showToast('⚠️ Live on the store, but the Google Sheet backup was not updated.');
+                            return;
+                        }
                         applyLocalStatus(prevOnline);
-                        showToast('❌ ' + (res.message || 'Could not update product status.'));
-                        return;
-                    }
-                    var serverOnline = (res && res.isOnline !== undefined) ? !!res.isOnline : nextOnline;
-                    applyLocalStatus(serverOnline);
-                    showToast(serverOnline
+                        showToast('❌ Error updating status: ' + ((err && err.message) || 'Network error'));
+                    })
+                    .saveProductRequirements(game.id, { _statusToggleOnly: true, isOnline: nextOnline }, window._nexAdminPwdSession || '');
+            }
+
+            if (window.NexSbStage5Admin && window.NexSbStage5Admin.isEnabled()) {
+                window.NexSbStage5Admin.saveProduct(game.id, { isOnline: nextOnline }).then(function(r) {
+                    if (!r || !r.ok) { toggleViaGas(false); return; }
+                    applyLocalStatus(nextOnline);
+                    showToast(nextOnline
                         ? ('🟢 "' + game.title + '" is now ONLINE in storefront.')
                         : ('⚪ "' + game.title + '" is now OFFLINE (hidden from storefront).'));
-                })
-                .withFailureHandler(function(err) {
-                    applyLocalStatus(prevOnline);
-                    showToast('❌ Error updating status: ' + ((err && err.message) || 'Network error'));
-                })
-                .saveProductRequirements(game.id, { _statusToggleOnly: true, isOnline: nextOnline }, window._nexAdminPwdSession || '');
+                    toggleViaGas(true);
+                });
+                return;
+            }
+            toggleViaGas(false);
         }
 
         // ===== Event listeners for the admin product toolbar =====
@@ -24272,34 +24341,77 @@ var data = {
             saveBtn.disabled = true;
             saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
-            google.script.run
-                .withSuccessHandler(function(result) {
-                    saveBtn.disabled = false;
-                    saveBtn.innerHTML = originalText;
+            function updateViaGas(isBackupCopy) {
+                google.script.run
+                    .withSuccessHandler(function(result) {
+                        if (isBackupCopy) {
+                            if (Array.isArray(result)) {
+                                allGames = result;
+                                if (typeof _saveStoreLocalCache === 'function') _saveStoreLocalCache(allGames, genreImages);
+                                renderAll();
+                                renderAdminList();
+                            } else if (result && result.success === false) {
+                                showToast('⚠️ Price and details are live, but options, extra images and the Google Sheet backup were not saved.');
+                            }
+                            return;
+                        }
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = originalText;
 
-                    if (Array.isArray(result)) {
-                        allGames = result;
-                        if (typeof _saveStoreLocalCache === 'function') _saveStoreLocalCache(allGames, genreImages);
-                        renderAll();
-                        renderAdminList();
-                        closeEditModal();
-                        showToast('✅ Game updated successfully!');
-                    } else if (result && result.success === false) {
-                        errorEl.innerHTML = '<i class="fas fa-times-circle"></i> ' + (result.message || 'Error updating game.');
+                        if (Array.isArray(result)) {
+                            allGames = result;
+                            if (typeof _saveStoreLocalCache === 'function') _saveStoreLocalCache(allGames, genreImages);
+                            renderAll();
+                            renderAdminList();
+                            closeEditModal();
+                            showToast('✅ Game updated successfully!');
+                        } else if (result && result.success === false) {
+                            errorEl.innerHTML = '<i class="fas fa-times-circle"></i> ' + (result.message || 'Error updating game.');
+                            errorEl.style.display = 'block';
+                        } else {
+                            loadGames();
+                            closeEditModal();
+                            showToast('✅ Game updated successfully!');
+                        }
+                    })
+                    .withFailureHandler(function(err) {
+                        if (isBackupCopy) {
+                            showToast('⚠️ Price and details are live, but options, extra images and the Google Sheet backup may not be saved.');
+                            return;
+                        }
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = originalText;
+                        errorEl.innerHTML = '<i class="fas fa-times-circle"></i> Error: ' + err.message;
                         errorEl.style.display = 'block';
-                    } else {
-                        loadGames();
-                        closeEditModal();
-                        showToast('✅ Game updated successfully!');
+                    })
+                    .updateGame(id, data, window._nexAdminPwdSession || '');
+            }
+
+            if (window.NexSbStage5Admin && window.NexSbStage5Admin.isEnabled()) {
+                window.NexSbStage5Admin.saveProduct(id, data).then(function(r) {
+                    if (r && r.error === 'bad_input') {
+                        saveBtn.disabled = false;
+                        saveBtn.innerHTML = originalText;
+                        errorEl.textContent = r.message || 'Please check the product details.';
+                        errorEl.style.display = 'block';
+                        return;
                     }
-                })
-                .withFailureHandler(function(err) {
+                    if (!r || !r.ok) { updateViaGas(false); return; }
+                    for (var gi = 0; gi < allGames.length; gi++) {
+                        if (allGames[gi].id === id) { window.NexSbStage5Admin.applySaved(allGames[gi], r, data); break; }
+                    }
                     saveBtn.disabled = false;
                     saveBtn.innerHTML = originalText;
-                    errorEl.innerHTML = '<i class="fas fa-times-circle"></i> Error: ' + err.message;
-                    errorEl.style.display = 'block';
-                })
-                .updateGame(id, data, window._nexAdminPwdSession || '');
+                    if (typeof _saveStoreLocalCache === 'function') _saveStoreLocalCache(allGames, genreImages);
+                    renderAll();
+                    renderAdminList();
+                    closeEditModal();
+                    showToast('✅ Saved and live on the store.');
+                    updateViaGas(true);
+                });
+                return;
+            }
+            updateViaGas(false);
         });
 
         // ================================================================
