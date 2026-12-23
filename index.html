@@ -11824,6 +11824,34 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
     .track-results .order-item { animation: nexRise 0.3s ease-out both; }
     @media (max-width: 768px) { .qr-overlay.open .qr-panel, .track-overlay.open .track-panel { animation: nexSheetUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); } }
 }
+
+/* ===== NEX4UP: MY ACCOUNT & MY ORDERS ===== */
+.nex2-acc-user-top #profileAvatarContainer .profile-avatar, .nex2-acc-user-top #profileAvatarContainer .profile-avatar-placeholder { flex: 0 0 40px; width: 40px !important; height: 40px !important; }
+#myAccountSection .submit-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: 0; border-radius: 999px; background: var(--nex-gold, #E8C568); color: #0b0e14; font-family: inherit; font-weight: 700; cursor: pointer; }
+#myAccountSection .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.order-card .order-actions { align-items: stretch; }
+.order-card .order-actions .rate-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; }
+.order-card .order-actions [onclick^="reopenOrderPaymentModal"], .order-card .order-actions [onclick^="confirmOrderReceived"] { order: -1; }
+.order-card .order-actions [onclick^="cancelMyOrder"] { background: transparent !important; color: #ff9b9b !important; border: 1px solid rgba(255, 107, 107, 0.5) !important; }
+.order-card .review-prompt { flex: 1 1 100%; }
+.order-card .nex-next { background: #0e1522; }
+#myAccountSection button:focus-visible, #myAccountSection input:focus-visible, #myAccountSection select:focus-visible { outline: 3px solid var(--nex-blue, #56B9E9); outline-offset: 2px; }
+.nex2-account-main { scroll-margin-top: 110px; }
+@media (max-width: 768px) {
+    .nex2-orders-toolbar { grid-template-columns: 1fr 1fr !important; gap: 8px !important; }
+    .nex2-orders-toolbar input { grid-column: 1 / -1; }
+    .nex2-orders-toolbar input, .nex2-orders-toolbar select, #myAccountSection .field input { min-width: 0; width: 100%; min-height: 46px; font-size: 16px !important; }
+    .nex2-side-nav-btn, .order-tab { min-height: 44px; }
+    .order-card .order-actions .rate-btn { flex: 1 1 calc(50% - 4px); }
+    .order-card .order-actions [onclick^="reopenOrderPaymentModal"], .order-card .order-actions [onclick^="confirmOrderReceived"] { flex-basis: 100%; min-height: 48px; }
+    .order-card .order-actions [onclick^="cancelMyOrder"] { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes nexGrow { from { transform: scaleX(0); } to { transform: none; } }
+    .nex2-xp-bar > span { transform-origin: left center; animation: nexGrow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .nex2-acc-pane.active { animation: nexRise 0.25s ease-out; }
+    .order-card .order-step.active .order-step-dot { animation: nexPulse 1.8s ease-out infinite; }
+}
 </style>
 <script>
 (function() {
@@ -27008,7 +27036,20 @@ function renderOrderTabCounts() {
     if (ovOrders) ovOrders.textContent = counts['All'];
 }
 
+// 0 closed, 1 to pay, 2 checking payment, 3 preparing, 4 on its way, 5 done
+function nexMyOrderStage(order, status) {
+    var pay = String(order['Payment Status'] || '');
+    var ful = String(order['Fulfilment Status'] || '');
+    if (/cancel|refund/i.test(pay + ' ' + status)) return 0;
+    if (order['Customer Received At'] || order._tab === 'To Review' || /delivered|completed/i.test(ful)) return 5;
+    if (ful === 'Shipped' || order._tab === 'To Receive') return 4;
+    if (pay === 'Paid') return 3;
+    if (pay === 'Awaiting Verification' || String(order['Receipt Number'] || '').trim()) return 2;
+    return nexOrderStage(status);
+}
+
 function renderOrderList(tab) {
+    if (typeof activeOrderTab !== 'undefined' && activeOrderTab !== tab && typeof nexReplay === 'function') nexReplay(myOrdersList, 'nex-fade');
     activeOrderTab = tab;
 
     var allTabs = document.querySelectorAll('.order-tab');
@@ -27144,30 +27185,13 @@ function renderOrderList(tab) {
             var img = (game && game.image) ? game.image : PLACEHOLDER_IMG;
             html += '<div class="order-item-row">';
             html += '<img src="' + optimizeDriveImg(img, 400) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=PLACEHOLDER_IMG;" />';
-            html += '<div class="item-info"><div class="item-name">' + name + '</div><div class="item-qty">Qty: ' + qty + '</div></div>';
+            html += '<div class="item-info"><div class="item-name">' + escapeHtml(name) + '</div><div class="item-qty">Qty: ' + qty + '</div></div>';
             html += '</div>';
         }
         html += '</div>';
 
-        var paySt = String(order['Payment Status'] || '');
-        var fulSt = String(order['Fulfilment Status'] || '');
-        if (paySt !== 'Cancelled' && status !== 'Cancelled' && status !== 'Refunded') {
-            var curStep = 1;
-            if (paySt === 'Awaiting Verification' || String(order['Receipt Number'] || '').trim()) curStep = 2;
-            if (paySt === 'Paid' || status === 'Paid' || status === 'To Ship') curStep = 3;
-            if (fulSt === 'Shipped' || fulSt === 'Delivered' || order['Customer Received At'] || order._tab === 'To Receive' || order._tab === 'To Review') curStep = 4;
-            var stepLabels = ['Order Placed', 'Waiting in Queue', 'Processing', 'Completed'];
-            html += '<div class="order-progress-track">';
-            for (var sp = 1; sp <= 4; sp++) {
-                var spCls = sp < curStep ? 'done' : (sp === curStep ? 'active' : '');
-                var spIcon = sp < curStep ? '<i class="fas fa-check"></i>' : sp;
-                html += '<div class="order-step ' + spCls + '">' +
-                    '<div class="order-step-dot">' + spIcon + '</div>' +
-                    '<div class="order-step-label">' + stepLabels[sp - 1] + '</div>' +
-                '</div>';
-            }
-            html += '</div>';
-        }
+        var cardStage = nexMyOrderStage(order, status);
+        html += nexTrackSteps(cardStage) + nexNextStep(cardStage);
 
         html += '<div class="order-footer">';
         html += '<span class="order-total">RM ' + total + '</span>';
@@ -27260,13 +27284,13 @@ function renderOrderList(tab) {
                 var alreadyReviewed = reviewedIds.indexOf(String(game2.id)) !== -1;
                 if (alreadyReviewed) {
                     html += '<div class="review-prompt" style="opacity:0.7;">';
-                    html += '<span class="reward-badge" style="color:#4caf50;"><i class="fas fa-check-circle"></i> ' + name2 + ' — Reviewed</span>';
+                    html += '<span class="reward-badge" style="color:#4caf50;"><i class="fas fa-check-circle"></i> ' + escapeHtml(name2) + ' — Reviewed</span>';
                     html += '</div>';
                 } else {
                     html += '<div class="review-prompt">';
                     html += '<span class="reward-badge"><i class="fas fa-coins"></i> Earn 5 Wallet Points</span>';
                     html += '<button class="rate-btn" onclick="openInlineReview(' + game2.id + ', \'' + orderId + '\')">';
-                    html += '<i class="fas fa-star"></i> Rate ' + name2 + '</button>';
+                    html += '<i class="fas fa-star"></i> Rate ' + escapeHtml(name2) + '</button>';
                     html += '</div>';
                 }
             }
@@ -35225,7 +35249,7 @@ window.renderNexVipBanner = function (pts) {
         }
         var rbxRowVal = document.getElementById('nex2ProfileRobloxVal');
         if (rbxRowVal) {
-            rbxRowVal.textContent = customer.robloxUsername ? ('@' + customer.robloxUsername) : 'Not linked yet (Click Edit Gamer Profile)';
+            rbxRowVal.textContent = customer.robloxUsername ? ('@' + customer.robloxUsername) : 'Not linked yet';
         }
 
         // Populate preview stage
@@ -35407,6 +35431,17 @@ window.renderNexVipBanner = function (pts) {
         { faqId: 'faq-camp', category: 'Creator Programme', question: 'How do I join NEX4UP Creator Campaigns?', answer: 'Open Creator Hub in the top navigation, pick an active TikTok / Instagram Reels / YouTube Shorts campaign, and submit your clip link for review and rewards.', highlighted: false },
         { faqId: 'faq-comm', category: 'Community', question: 'How can I find other Malaysian gamers to play with?', answer: 'Visit Community & Find Players and filter players by game (Roblox, Blox Fruits, MLBB, PUBG Mobile, Valorant) or playstyle, then follow players with matching schedules.', highlighted: false }
     ];
+
+    var accSidebar = document.querySelector('.nex2-account-sidebar');
+    if (accSidebar && accSidebar.addEventListener) accSidebar.addEventListener('click', function(e) {
+        var btn = e.target && e.target.closest ? e.target.closest('[data-acc-pane]') : null;
+        if (!btn || window.innerWidth > 960) return;
+        setTimeout(function() {
+            var main = document.querySelector('.nex2-account-main');
+            var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (main) main.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+        }, 60);
+    });
 
     window.switch_account_pane = function(paneName) {
         var valid = { overview: 'nex2AccPaneOverview', orders: 'nex2AccPaneOrders', gaming: 'nex2AccPaneGaming', wallet: 'nex2AccPaneWallet', referrals: 'nex2AccPaneReferrals', frames: 'nex2AccPaneFrames', community: 'nex2AccPaneCommunity', settings: 'nex2AccPaneSettings' };
