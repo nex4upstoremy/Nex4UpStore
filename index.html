@@ -33259,7 +33259,7 @@ var nexHotCache = { src: null, ids: {} };
 // Hot = one of the 8 best sellers, with at least 3 sold.
 function nexIsHot(g) {
     if (!g || typeof allGames === 'undefined' || !allGames) return false;
-    if (nexHotCache.src !== allGames) {
+    if (!nexHotCache || nexHotCache.src !== allGames) { // this can run before the line above on a repeat visit
         nexHotCache = { src: allGames, ids: {} };
         allGames.filter(function (x) { return (Number(x.sold) || 0) >= 3; })
             .sort(function (a, b) { return b.sold - a.sold; })
