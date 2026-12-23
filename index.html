@@ -12943,6 +12943,10 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                             <div class="field"><label>Cost per 100 override (optional)</label><input type="number" id="rbAdjustCost" step="0.0001" min="0" placeholder="Leave blank for current avg" /></div>
                             <div class="field"><button type="submit" class="submit-btn" style="justify-content:center;"><i class="fas fa-check"></i> Apply Adjustment</button></div>
                         </form>
+                        <div class="admin-form" style="display:grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap:14px; align-items:end; margin-top:16px; padding-top:16px; border-top:1px solid #2a3a52;">
+                            <div class="field"><label for="rbRealCount">Real Robux you have now</label><input type="number" id="rbRealCount" min="0" step="1" inputmode="numeric" placeholder="e.g. 1700" /></div>
+                            <div class="field"><button type="button" class="submit-btn" id="rbSetCountBtn" style="justify-content:center;"><i class="fas fa-clipboard-check"></i> Set Real Stock</button></div>
+                        </div>
                     </div>
 
                     <div class="admin-form-section" style="margin-top:20px;">
@@ -19070,7 +19074,47 @@ window.NexAsyncBtn = (function() {
                 });
             }
 
-            return { isEnabled: isEnabled, saveProduct: saveProduct, applySaved: applySaved, promoAction: promoAction };
+            // Robux stock: Supabase is the main copy. The Google Sheet gets a backup after Supabase confirms.
+            function whenReady(ms) {
+                return new Promise(function(resolve) {
+                    var until = Date.now() + ms;
+                    (function check() {
+                        if (isEnabled()) resolve(true);
+                        else if (window.NEX_ADMIN_CATALOG_PROVIDER === 'gas' || Date.now() > until) resolve(false);
+                        else setTimeout(check, 200);
+                    })();
+                });
+            }
+
+            function robuxDashboard(range) {
+                return whenReady(8000).then(function(ok) {
+                    return ok ? window.NexSbAdmin.callAdminRpc('nex4up_s9_admin_robux_dashboard', { p_range: range || 'all' }) : null;
+                }).catch(function() { return null; });
+            }
+
+            // backup(run, result) sends the same change to the Google Sheet.
+            function robuxAction(action, data, backup, done) {
+                function viaGas(onOk, onFail, res) {
+                    backup(google.script.run.withSuccessHandler(onOk).withFailureHandler(onFail), res);
+                }
+                function gasOnly() {
+                    viaGas(done, function(err) { done({ success: false, message: (err && err.message) || 'Could not connect. Please try again.' }); }, null);
+                }
+                if (window.NEX_ADMIN_CATALOG_PROVIDER === 'gas') { gasOnly(); return; }
+                whenReady(8000).then(function(ok) {
+                    if (!ok) { done({ success: false, message: 'Still connecting. Wait a few seconds and try again, or sign in as admin again.' }); return; }
+                    return window.NexSbAdmin.callAdminRpc('nex4up_s9_admin_robux_action', { p_action: action, p_data: data || {} }).then(function(r) {
+                        if (r && r.code === 'PGRST202') { gasOnly(); return; }
+                        if (!r || !r.success) { done(r && r.message ? r : { success: false, message: 'Not saved. Please try again.' }); return; }
+                        done(r);
+                        if (r.difference === 0) return;
+                        var warn = function() { showToast('⚠️ Saved live, but the Google Sheet backup was not updated.'); };
+                        viaGas(function(g) { if (!g || g.success === false) warn(); }, warn, r);
+                    });
+                }).catch(function() { done({ success: false, message: 'Could not connect. Refresh and check before trying again.' }); });
+            }
+
+            return { isEnabled: isEnabled, saveProduct: saveProduct, applySaved: applySaved, promoAction: promoAction, robuxDashboard: robuxDashboard, robuxAction: robuxAction };
         })();
                 // ================================================================
         // 🛡 HARD GUARD: admin login overlay can only open in ADMIN mode
@@ -22433,7 +22477,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             }
 
             if (robuxRequiredNow > 0) {
-                if (window._sbRobuxStock && window._sbRobuxStock.success && typeof window._sbRobuxStock.available === 'number' && (Date.now() - (window._sbRobuxStockAt || 0)) < 15 * 60 * 1000) {
+                if (!(window.NexSbStage4Order && window.NexSbStage4Order.isEnabled()) && window._sbRobuxStock && window._sbRobuxStock.success && typeof window._sbRobuxStock.available === 'number' && (Date.now() - (window._sbRobuxStockAt || 0)) < 15 * 60 * 1000) {
                     var sbAvail = window._sbRobuxStock.available;
                     submitBtn.disabled = false;
                     submitBtn.innerHTML = '<i class="fas fa-check"></i> Place Order';
@@ -32374,9 +32418,11 @@ function loadRobuxInventory(forceRefreshOpt) {
     ['rbStatPurchased','rbStatStock','rbStatReserved','rbStatAvailable','rbStatSold','rbStatRevenue','rbStatProfit','rbStatAvg','rbStatValue']
         .forEach(function (id) { var el = document.getElementById(id); if (el) el.textContent = '…'; });
 
+    var seq = window._nexRobuxSeq = (window._nexRobuxSeq || 0) + 1;
     function loadRobuxFromGas() {
         google.script.run
             .withSuccessHandler(function (res) {
+                if (seq !== window._nexRobuxSeq) return;
                 if (!res || !res.success) { showToast('Failed to load Robux inventory.'); return; }
                 robuxDashboardCache = res;
                 renderRobuxDashboard(res, range);
@@ -32387,11 +32433,12 @@ function loadRobuxInventory(forceRefreshOpt) {
             .getRobuxInventoryDashboard(range);
     }
 
-    if (!forceRefresh && window.NexSbAdmin && typeof window.NexSbAdmin.isReady === 'function' && window.NexSbAdmin.isReady() && typeof window.NexSbAdmin.fetchAdminCacheFast === 'function') {
-        window.NexSbAdmin.fetchAdminCacheFast('robux_inventory_' + range).then(function(sbRes) {
-            if (sbRes && sbRes.ok && sbRes.payload && sbRes.payload.success) {
-                robuxDashboardCache = sbRes.payload;
-                renderRobuxDashboard(sbRes.payload, range);
+    if (window.NexSbStage5Admin && window.NEX_ADMIN_CATALOG_PROVIDER !== 'gas') {
+        window.NexSbStage5Admin.robuxDashboard(range).then(function(sbRes) {
+            if (seq !== window._nexRobuxSeq) return;
+            if (sbRes && sbRes.ok && sbRes.state) {
+                robuxDashboardCache = sbRes;
+                renderRobuxDashboard(sbRes, range);
                 return;
             }
             loadRobuxFromGas();
@@ -32630,32 +32677,48 @@ function renderRobuxBackorders(rows) {
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
 
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-plus"></i> Add Stock';
-                    if (!res || !res.success) { showToast((res && res.message) || 'Failed to add stock.'); return; }
-                    showToast('✅ Stock added. New stock: ' + res.newStock + ' Robux');
-                    purchaseForm.reset();
-                    document.getElementById('rbPurchaseDate').value = new Date().toISOString().slice(0, 10);
-                    updateCostPer100();
-                    loadRobuxInventory();
-                })
-                .withFailureHandler(function (err) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-plus"></i> Add Stock';
-                    showToast('Error: ' + err.message);
-                })
-                .addRobuxPurchase(
-                    document.getElementById('rbPurchaseDate').value,
-                    qty, cost,
-                    document.getElementById('rbPurchaseSupplier').value,
-                    document.getElementById('rbPurchaseNotes').value
-                );
+            var pur = {
+                qty: String(qty), cost: String(cost),
+                date: document.getElementById('rbPurchaseDate').value,
+                supplier: document.getElementById('rbPurchaseSupplier').value,
+                notes: document.getElementById('rbPurchaseNotes').value
+            };
+            window.NexSbStage5Admin.robuxAction('purchase', pur, function (run) {
+                run.addRobuxPurchase(pur.date, qty, cost, pur.supplier, pur.notes);
+            }, function (res) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-plus"></i> Add Stock';
+                if (!res || !res.success) { showToast((res && res.message) || 'Failed to add stock.'); return; }
+                showToast('✅ Stock added. New stock: ' + res.newStock + ' Robux');
+                purchaseForm.reset();
+                document.getElementById('rbPurchaseDate').value = new Date().toISOString().slice(0, 10);
+                updateCostPer100();
+                loadRobuxInventory();
+            });
         });
     }
 
     var adjustForm = document.getElementById('robuxAdjustForm');
+    var countBtn = document.getElementById('rbSetCountBtn');
+    if (countBtn) {
+        countBtn.addEventListener('click', function () {
+            var inp = document.getElementById('rbRealCount');
+            var real = String(inp.value).trim();
+            if (!/^\d{1,7}$/.test(real)) { showToast('Enter the Robux you really have now.'); return; }
+            countBtn.disabled = true;
+            var why = 'Real stock count: ' + real + ' Robux';
+            window.NexSbStage5Admin.robuxAction('count', { qty: real, reason: why }, function (run, r) {
+                if (r) run.manualAdjustRobux(r.difference, why, '');
+                else run.manualAdjustRobux(0, why, '');
+            }, function (res) {
+                countBtn.disabled = false;
+                if (!res || !res.success) { showToast((res && res.message) || 'Not saved. Please try again.'); return; }
+                showToast('✅ Stock is now ' + res.newStock + ' Robux');
+                inp.value = '';
+                loadRobuxInventory();
+            });
+        });
+    }
     if (adjustForm) {
         adjustForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -32665,15 +32728,14 @@ function renderRobuxBackorders(rows) {
             if (!qty) { showToast('Adjustment quantity cannot be 0.'); return; }
             if (!reason.trim()) { showToast('Please provide a reason.'); return; }
 
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    if (!res || !res.success) { showToast((res && res.message) || 'Adjustment failed.'); return; }
-                    showToast('✅ Adjustment applied. New stock: ' + res.newStock);
-                    adjustForm.reset();
-                    loadRobuxInventory();
-                })
-                .withFailureHandler(function (err) { showToast('Error: ' + err.message); })
-                .manualAdjustRobux(qty, reason, cost === '' ? '' : cost);
+            window.NexSbStage5Admin.robuxAction('adjust', { qty: String(qty), reason: reason, cost: cost }, function (run) {
+                run.manualAdjustRobux(qty, reason, cost);
+            }, function (res) {
+                if (!res || !res.success) { showToast((res && res.message) || 'Adjustment failed.'); return; }
+                showToast('✅ Adjustment applied. New stock: ' + res.newStock);
+                adjustForm.reset();
+                loadRobuxInventory();
+            });
         });
     }
 
@@ -32681,18 +32743,16 @@ function renderRobuxBackorders(rows) {
     if (settingsForm) {
         settingsForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    showToast((res && res.message) || 'Settings saved.');
-                    loadRobuxInventory();
-                })
-                .withFailureHandler(function (err) { showToast('Error: ' + err.message); })
-                .updateRobuxPricingSettings({
-                    pricingMode: document.getElementById('rbPricingMode').value,
-                    targetMarkup: document.getElementById('rbTargetMarkup').value,
-                    roundingRule: document.getElementById('rbRoundingRule').value,
-                    lowStockThreshold: document.getElementById('rbLowStockThreshold').value
-                });
+            var cfg = {
+                pricingMode: document.getElementById('rbPricingMode').value,
+                targetMarkup: document.getElementById('rbTargetMarkup').value,
+                roundingRule: document.getElementById('rbRoundingRule').value,
+                lowStockThreshold: document.getElementById('rbLowStockThreshold').value
+            };
+            window.NexSbStage5Admin.robuxAction('settings', cfg, function (run) { run.updateRobuxPricingSettings(cfg); }, function (res) {
+                showToast((res && res.message) || 'Settings saved.');
+                if (res && res.success) loadRobuxInventory();
+            });
         });
     }
 
@@ -32703,19 +32763,12 @@ function renderRobuxBackorders(rows) {
             var btn = this;
             btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Applying...';
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-magic"></i> Apply Suggested Prices (Auto Mode)';
-                    showToast((res && res.message) || 'Done.');
-                    if (res && res.success) loadRobuxInventory();
-                })
-                .withFailureHandler(function (err) {
-                    btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-magic"></i> Apply Suggested Prices (Auto Mode)';
-                    showToast('Error: ' + err.message);
-                })
-                .applyRobuxSuggestedPrices();
+            window.NexSbStage5Admin.robuxAction('suggested', {}, function (run) { run.applyRobuxSuggestedPrices(); }, function (res) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-magic"></i> Apply Suggested Prices (Auto Mode)';
+                showToast((res && res.message) || 'Done.');
+                if (res && res.success) loadRobuxInventory();
+            });
         });
     }
 
@@ -32734,8 +32787,9 @@ function renderRobuxBackorders(rows) {
 })();
 
 function saveRobuxManualPrices(prices, force) {
-    google.script.run
-        .withSuccessHandler(function (res) {
+    window.NexSbStage5Admin.robuxAction('prices', { prices: prices, force: !!force }, function (run, r) {
+        run.saveRobuxManualPrices({ prices: prices, force: !!force || !!r });
+    }, function (res) {
             if (res && res.requiresConfirmation) {
                 var msg = 'The following prices are below acquisition cost:\n\n';
                 res.warnings.forEach(function (w) {
@@ -32752,11 +32806,7 @@ function saveRobuxManualPrices(prices, force) {
             }
             showToast((res && res.message) || 'Saved.');
             if (res && res.success) loadRobuxInventory();
-        })
-        .withFailureHandler(function (err) {
-            showToast('Error: ' + err.message);
-        })
-        .saveRobuxManualPrices({ prices: prices, force: !!force });
+        });
 }
 
 // ================================================================
@@ -34520,20 +34570,13 @@ renderRobuxDashboard = function (res, range) {
         var origHtml = recBtn.innerHTML;
         recBtn.disabled = true;
         recBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...';
-        google.script.run
-            .withSuccessHandler(function (res) {
-                recBtn.disabled = false;
-                recBtn.innerHTML = origHtml;
-                showToast((res && res.message) || 'Robux inventory synchronized!');
-                loadRobuxInventory();
-                loadOrders();
-            })
-            .withFailureHandler(function (err) {
-                recBtn.disabled = false;
-                recBtn.innerHTML = origHtml;
-                showToast('Sync error: ' + err.message);
-            })
-            .reconcileRobuxInventory();
+        window.NexSbStage5Admin.robuxAction('repair', {}, function (run) { run.reconcileRobuxInventory(); }, function (res) {
+            recBtn.disabled = false;
+            recBtn.innerHTML = origHtml;
+            showToast((res && res.message) || 'Robux inventory synchronized!');
+            loadRobuxInventory();
+            loadOrders();
+        });
     });
 })();
 
