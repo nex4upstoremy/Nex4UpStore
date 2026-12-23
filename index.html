@@ -12139,7 +12139,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                         </div>
                         <div>
                             <div id="mpSubpageTitle" style="font-size:20px; font-weight:800; color:#f8fafc;">Category</div>
-                            <div id="mpSubpageSubtitle" style="font-size:12.5px; color:#8aa1c0;">Browse verified packages &amp; instant top-ups</div>
+                            <div id="mpSubpageSubtitle" style="font-size:12.5px; color:#8aa1c0;">Browse verified packages &amp; fast top-ups</div>
                         </div>
                     </div>
                     <div id="mpGenreQuickPills" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
@@ -12322,7 +12322,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <div class="mp-trust-strip">
                         <div class="mp-trust-item">
                             <div class="mp-trust-icon"><i class="fas fa-bolt"></i></div>
-                            <div class="mp-trust-text"><strong>Fast Processing</strong><span id="nexLiveQueueTrustText">1–2 hrs (10AM–12AM Daily)</span></div>
+                            <div class="mp-trust-text"><strong>Fast Processing</strong><span id="nexLiveQueueTrustText">5 min–2 hrs (10AM–12AM Daily)</span></div>
                         </div>
                         <div class="mp-trust-item">
                             <div class="mp-trust-icon"><i class="fas fa-shield-alt"></i></div>
@@ -14764,7 +14764,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
 
                     <!-- Delivery & Store Guarantee Box -->
                     <div class="mp-delivery-info-box" id="productModalDeliveryBox">
-                        <div><i class="fas fa-bolt"></i><span><strong>Delivery:</strong> Processed within 1–2 hours (10:00 AM – 12:00 AM daily)</span></div>
+                        <div><i class="fas fa-bolt"></i><span><strong>Delivery:</strong> 5 minutes to 2 hours, depending on the queue (10:00 AM – 12:00 AM daily)</span></div>
                         <div><i class="fas fa-shield-alt"></i><span><strong>Guarantee:</strong> 100% Official &amp; Verified Transfer</span></div>
                         <div><i class="fas fa-coins"></i><span><strong>Rewards:</strong> Earn Wallet Points + 5 bonus points when you review</span></div>
                     </div>
@@ -15711,7 +15711,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     </div>
                 </div>
                 <p class="footer-tagline">
-                    Your trusted one-stop shop for game top-ups, digital accounts, and gamer gear in Malaysia. Instant delivery. Fair prices. Real support.
+                    Your trusted one-stop shop for game top-ups, digital accounts, and gamer gear in Malaysia. Fast delivery. Fair prices. Real support.
                 </p>
                 <div class="footer-hours">
                     <i class="fas fa-clock"></i>
@@ -20017,7 +20017,7 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
                 var deliveryBadge = (game.productType === 'physical')
                     ? '<span class="nex-delivery-pill"><i class="fas fa-calendar-alt"></i> Pre-Order 13th</span>'
                     : (isRobuxProduct
-                        ? '<span class="nex-delivery-pill in-stock"><i class="fas fa-bolt"></i> 1–2 Hr Delivery</span>'
+                        ? '<span class="nex-delivery-pill in-stock"><i class="fas fa-bolt"></i> 5 min–2 hr delivery</span>'
                         : '<span class="nex-delivery-pill in-stock"><i class="fas fa-check-circle"></i> ' + (outOfStock ? 'Restocking' : 'In Stock') + '</span>');
                 var lowStockPill = (!isRobuxProduct && !outOfStock && stock >= 1 && stock <= 5)
                     ? ' <span class="low-stock-pill">🔥 Only ' + stock + ' left!</span>'
@@ -26246,9 +26246,11 @@ function loadOrders() {
         // ================================================================
         // 24. PRODUCT DETAIL MODAL
         // ================================================================
-        // Saved texts from the Google Sheet still show the old opening hours.
+        // Saved texts from the Google Sheet still show the old opening hours and delivery times.
         window.nexHoursText = function(s) {
-            return String(s == null ? '' : s).replace(/9(:00)?( ?)AM(\s?[\u2013-]\s?)12(:00)?( ?)PM/gi, '10$1$2AM$312$4$5AM');
+            return String(s == null ? '' : s).replace(/9(:00)?( ?)AM(\s?[\u2013-]\s?)12(:00)?( ?)PM/gi, '10$1$2AM$312$4$5AM')
+                .replace(/\b1\s?[\u2013-]\s?2 (hrs?|hours?)\b/gi, function(m, unit) { return unit.length > 3 ? '5 minutes to 2 hours' : '5 min\u20132 hrs'; })
+                .replace(/within 5\s?[\u2013-]\s?30 minutes after processing/gi, 'in 5 minutes to 2 hours, depending on the queue');
         };
 
         function openProductModal(game) {
@@ -26338,7 +26340,7 @@ function loadOrders() {
                 } else {
             var preOrderNote = (game.productType === 'physical') ? ' · Pre-Order (Ships 13th of month)' : '';
                     productModalStock.innerHTML = (stock >= 999999 ? 'In stock' : 'Stock: ' + stock) + ' | Sold: ' + (game.sold || 0) + escapeHtml(preOrderNote) +
-                        '<span class="verified-activity-pill"><i class="fas fa-shield-check"></i> Verified Instant Processing</span>';
+                        '<span class="verified-activity-pill"><i class="fas fa-shield-check"></i> Verified Fast Processing</span>';
                     productModalStock.className = 'product-stock';
                     modalQtyInput.disabled = false;
                     modalQtyMinus.disabled = false;
@@ -30570,7 +30572,7 @@ function resetVariantEditor(ctx) {
             } else if (action === 'hours') {
                 append_nexbot_message(
                     '⏰ <strong>Working Hours:</strong> 10:00 AM – 12:00 AM Daily (MYT)<br>' +
-                    '⚡ <strong>Digital Delivery:</strong> 1–2 hours during working hours<br>' +
+                    '⚡ <strong>Digital Delivery:</strong> 5 minutes to 2 hours during working hours, depending on the queue<br>' +
                     '📦 <strong>Physical Pre-Orders:</strong> Shipped every <strong>13th of the month</strong>'
                 );
             } else if (action === 'human') {
@@ -31492,7 +31494,7 @@ function resetVariantEditor(ctx) {
                     </ul>
 
                     <h3><i class="fas fa-bolt"></i> 4. Digital Product Delivery</h3>
-                    <p>Digital products (game top-ups, accounts, codes) are delivered within <strong>1–2 hours during working hours (10:00 AM – 12:00 AM daily)</strong>. Orders placed outside working hours will be processed on the next working day.</p>
+                    <p>Digital products (game top-ups, accounts, codes) are delivered within <strong>5 minutes to 2 hours during working hours (10:00 AM – 12:00 AM daily), depending on the queue</strong>. Orders placed outside working hours will be processed on the next working day.</p>
 
                      <h3><i class="fas fa-calendar-alt"></i> 5. Physical Product Delivery (Pre-Order)</h3>
                     <p>All physical products are shipped on the <strong>13th of every month</strong> on a pre-order basis. Orders placed <strong>before the 13th</strong> are shipped the same month. Orders placed <strong>on or after the 13th</strong> are shipped on the 13th of the following month. Nex4UpStore reserves the right to adjust shipping dates with advance notice for public holidays or unforeseen delays.</p>
@@ -31611,7 +31613,7 @@ function resetVariantEditor(ctx) {
                 updated: 'Effective: 1 January 2025 · Pre-Order Basis',
                 html: `
                     <h3><i class="fas fa-download"></i> 1. Digital Products</h3>
-                    <p>Digital products are delivered <strong>instantly via email / WhatsApp</strong> after payment verification. Typical delivery: <strong>1–2 hours during working hours (10:00 AM – 12:00 AM daily)</strong>.</p>
+                    <p>Digital products are delivered <strong>instantly via email / WhatsApp</strong> after payment verification. Typical delivery: <strong>5 minutes to 2 hours during working hours (10:00 AM – 12:00 AM daily), depending on the queue</strong>.</p>
 
                     <h3><i class="fas fa-calendar-alt" style="color:#f7d875;"></i> 2. Physical Products — Pre-Order Shipping</h3>
                     <p style="background:rgba(247,216,117,0.08); border:1px solid rgba(247,216,117,0.3); border-radius:10px; padding:12px 14px; color:#f7d875; font-weight:600;">
@@ -31653,7 +31655,7 @@ function resetVariantEditor(ctx) {
                 updated: 'Updated regularly',
                 html: `
                     <h3><i class="fas fa-bolt"></i> How fast is digital delivery?</h3>
-                    <p>Usually <strong>1–2 hours during working hours (10:00 AM – 12:00 AM daily)</strong>. Orders placed outside working hours will be processed on the next working day.</p>
+                    <p>Usually <strong>5 minutes to 2 hours during working hours (10:00 AM – 12:00 AM daily), depending on the queue</strong>. Orders placed outside working hours will be processed on the next working day.</p>
 
                     <h3><i class="fas fa-credit-card"></i> What payment methods do you accept?</h3>
                     <p>We accept <strong>MAE (Maybank), Touch 'n Go eWallet, ShopeePay, and SociaBuzz</strong>. For QR wallets, scan the QR code at checkout and upload your receipt; for <strong>SociaBuzz</strong>, pay via the SociaBuzz link at checkout and click confirm (no receipt upload required).</p>
@@ -33318,7 +33320,7 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
             if (currentFilter === 'hotselling' && !selectedCategory) {
                 if (subpageIconBox) subpageIconBox.innerHTML = '<i class="fas fa-fire"></i>';
                 subpageTitle.textContent = 'Hot Selling Packages';
-                subpageSubtitle.textContent = 'Most popular instant top-ups & items purchased on NEX4UP';
+                subpageSubtitle.textContent = 'Most popular top-ups & items purchased on NEX4UP';
                 genreQuickPills.innerHTML = '<button type="button" class="page-btn active" style="padding:6px 12px;font-size:12px;" data-cat="" data-genre=""><i class="fas fa-th"></i> View All Categories</button>';
                 var hsAllBtn = genreQuickPills.querySelector('button');
                 if (hsAllBtn) {
@@ -33583,7 +33585,7 @@ renderPaginatedGrid = function () {
             var h = getProductHierarchy(game);
             var delivBadge = (game.productType === 'physical')
                 ? '<span class="mp-delivery-tag preorder"><i class="fas fa-box"></i> Pre-Order</span>'
-                : '<span class="mp-delivery-tag instant"><i class="fas fa-bolt"></i> Instant</span>';
+                : '<span class="mp-delivery-tag instant"><i class="fas fa-bolt"></i> Fast</span>';
             catEl.className = 'mp-card-Dynamic-tags';
             catEl.innerHTML = '<span>' + escapeHtml(h.mainCategory) + ' &bull; ' + escapeHtml(h.subGenre) + '</span>' + delivBadge;
         }
@@ -35425,7 +35427,7 @@ window.renderNexVipBanner = function (pts) {
 
     var NEX2_FALLBACK_FAQS = [
         { faqId: 'faq-pay', category: 'Orders & Payments', question: 'What payment methods are accepted on NEX4UP?', answer: 'We accept MAE (Maybank QR), Touch \'n Go eWallet (TNG), ShopeePay, and SociaBuzz. Orders paid via MAE/TNG/ShopeePay can upload their receipt inside Checkout or My Orders.', highlighted: true },
-        { faqId: 'faq-deliv', category: 'General', question: 'How fast are Robux and game top-ups delivered?', answer: 'Digital orders and Robux are processed daily within 1–2 hours during operating hours (10:00 AM – 12:00 AM MYT). Track live status anytime in My Orders or Track Order.', highlighted: true },
+        { faqId: 'faq-deliv', category: 'General', question: 'How fast are Robux and game top-ups delivered?', answer: 'Digital orders and Robux are delivered in 5 minutes to 2 hours during operating hours (10:00 AM – 12:00 AM MYT), depending on the queue. Track live status anytime in My Orders or Track Order.', highlighted: true },
         { faqId: 'faq-rbx', category: 'Roblox & Gaming Accounts', question: 'How do I link or recover my Roblox username?', answer: 'Open My Account -> Gaming Accounts. Enter your Roblox username and click Verify Roblox, or click any past Roblox username automatically recovered from your order history.', highlighted: false },
         { faqId: 'faq-pts', category: 'Wallet Points & Cashback', question: 'How do NEX Wallet Points work?', answer: 'Earn +1 Wallet Point per RM 1 spent on verified orders plus +5 bonus Points per verified product review. Every 100 NEX Points equals RM 1.00 discount or unlocks exclusive Profile Frames.', highlighted: true },
         { faqId: 'faq-camp', category: 'Creator Programme', question: 'How do I join NEX4UP Creator Campaigns?', answer: 'Open Creator Hub in the top navigation, pick an active TikTok / Instagram Reels / YouTube Shorts campaign, and submit your clip link for review and rewards.', highlighted: false },
@@ -39062,7 +39064,7 @@ window.NexQueueUi = (function () {
         var el = document.getElementById('nexLiveQueueTrustText');
         if (!el) return;
         var activeCount = parseInt(summary.totalActiveQueue, 10) || 0;
-        var sla = (window.nexHoursText && summary.slaWindowText ? window.nexHoursText(summary.slaWindowText) : summary.slaWindowText) || '1–2 hrs (10AM–12AM Daily)';
+        var sla = (window.nexHoursText && summary.slaWindowText ? window.nexHoursText(summary.slaWindowText) : summary.slaWindowText) || '5 min–2 hrs (10AM–12AM Daily)';
         el.textContent = activeCount > 0
             ? (activeCount + ' in queue • ' + sla)
             : ('Queue Clear • ' + sla);
