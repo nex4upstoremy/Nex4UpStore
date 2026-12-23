@@ -11690,7 +11690,58 @@ header,
         padding: 0 6px !important;
     }
 }
-    </style>
+    
+/* ===== NEX4UP HOME: PRODUCTS FIRST ===== */
+.nex-home-top { display: flex; flex-direction: column; }
+.nex-home-top > .mp-hero-grid { order: 1; }
+.nex-home-top > .nex-quick { order: 2; }
+.nex-quick { margin-bottom: 24px; }
+.nex-quick[hidden] { display: none; }
+.nex-quick-title { font-size: 18px; font-weight: 800; color: var(--nex-text-primary, #F2F4F8); margin: 0 0 10px; }
+.nex-quick-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+.nex-quick-chips::-webkit-scrollbar { display: none; }
+.nex-quick-chip { flex: 0 0 auto; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #2e425f; background: #151E2B; color: var(--nex-text-primary, #F2F4F8); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.nex-quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nex-quick-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px; border-radius: 14px; border: 1px solid #223047; background: #151E2B; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nex-quick-chip:hover, .nex-quick-item:hover { border-color: var(--nex-gold, #E8C568); }
+.nex-quick-chip:focus-visible, .nex-quick-item:focus-visible, .nex-genre-more:focus-visible { outline: 3px solid var(--nex-blue, #56B9E9); outline-offset: 2px; }
+.nex-quick-item img { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: #0e1522; }
+.nex-quick-info { min-width: 0; display: block; }
+.nex-quick-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 700; line-height: 1.3; color: var(--nex-text-primary, #F2F4F8); }
+.nex-quick-price { display: block; margin-top: 3px; font-size: 15px; font-weight: 800; color: var(--nex-gold, #E8C568); }
+.nex-quick-sold { font-size: 12px; font-weight: 500; color: var(--nex-text-secondary, #91A0B5); }
+.nex-genre-more { display: block; min-height: 44px; margin: 14px auto 32px; padding: 0 22px; border-radius: 999px; border: 1px solid #2e425f; background: transparent; color: var(--nex-text-primary, #F2F4F8); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.nex-genre-more[hidden] { display: none; }
+.nex-genres-short .mp-genre-card:nth-child(n+13) { display: none; }
+.nex-home-extras { margin-top: 32px; }
+@media (max-width: 768px) {
+    .nex-home-top > .nex-quick { order: 1; margin-bottom: 16px; }
+    .nex-home-top > .mp-hero-grid { order: 2; }
+    .nex-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .nex-quick-item { padding: 8px; gap: 10px; }
+    .nex-quick-item img { flex-basis: 48px; width: 48px; height: 48px; }
+    .nex-quick-sold { display: block; }
+    .nex2-top-promo-bar { flex-wrap: nowrap !important; gap: 8px !important; padding: 5px 12px !important; }
+    .nex2-top-promo-bar .nex2-top-promo-pill { display: none; }
+    #nex2TopPromoText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+    .nex2-top-promo-bar .nex2-top-promo-btn { flex: 0 0 auto; white-space: nowrap; }
+    .mp-hero-grid { gap: 10px !important; margin-bottom: 20px !important; }
+    .mp-hero-main { min-height: 0 !important; padding: 16px !important; }
+    #nexHeroSlideTrust, #nexHeroSlideSubtitle, #nexHeroPauseState, .nex-carousel-arrow { display: none !important; }
+    .mp-hero-main h1 { font-size: 22px !important; line-height: 1.2 !important; margin: 0 0 12px !important; }
+    .nex-hero-bottom-bar { gap: 10px !important; margin-top: 0 !important; }
+    .mp-hero-actions { flex-wrap: nowrap !important; gap: 8px !important; }
+    .mp-hero-actions button { min-height: 44px; padding: 0 14px !important; font-size: 13.5px !important; white-space: nowrap; }
+    .nex-carousel-controls { padding: 0 !important; border: 0 !important; background: none !important; }
+    .mp-hero-side { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+    .mp-hero-side .nex-mascot-spot, .mp-hero-side .mp-hero-stats-row { display: none !important; }
+    .nex-genres-short .mp-genre-card:nth-child(n+9) { display: none; }
+    .mp-genre-card { padding: 10px !important; gap: 10px !important; }
+    .mp-genre-title { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: 14px !important; line-height: 1.25; }
+    .game-card .desc { display: none; }
+    .game-card .add-btn, .game-card .select-options-btn { min-height: 42px; }
+}
+</style>
 <script>
 (function() {
     var metrics = window._nexPerfMetrics = {
@@ -12005,6 +12056,12 @@ header,
 
                 <!-- Marketplace Hero & Promo Split Section -->
                 <div id="mpHomeHeroWrapper">
+                    <div class="nex-home-top">
+                    <section class="nex-quick" id="nexQuickShop" aria-labelledby="nexQuickTitle" hidden>
+                        <h2 class="nex-quick-title" id="nexQuickTitle">Quick buy</h2>
+                        <div class="nex-quick-chips" id="nexQuickChips"></div>
+                        <div class="nex-quick-grid" id="nexQuickGrid"></div>
+                    </section>
                     <div class="mp-hero-grid">
                         <div class="mp-hero-main nex-theme-gold" id="nexHeroMainCard">
                             <div class="nex-hero-carousel" id="nexHeroBannerCarousel" data-paused="false" tabindex="0" aria-roledescription="carousel" aria-label="Featured Storefront Banners">
@@ -12068,41 +12125,6 @@ header,
                         </div>
                     </div>
 
-                    <!-- Marketplace Trust Strip -->
-                    <div class="mp-trust-strip">
-                        <div class="mp-trust-item">
-                            <div class="mp-trust-icon"><i class="fas fa-bolt"></i></div>
-                            <div class="mp-trust-text"><strong>Fast Processing</strong><span id="nexLiveQueueTrustText">1–2 hrs (9AM–12PM Daily)</span></div>
-                        </div>
-                        <div class="mp-trust-item">
-                            <div class="mp-trust-icon"><i class="fas fa-shield-alt"></i></div>
-                            <div class="mp-trust-text"><strong>100% Secure Payment</strong><span>MAE, TNG, ShopeePay &amp; SociaBuzz</span></div>
-                        </div>
-                        <div class="mp-trust-item">
-                            <div class="mp-trust-icon"><i class="fas fa-coins"></i></div>
-                            <div class="mp-trust-text"><strong>Wallet Points Rewards</strong><span>Earn points on orders &amp; reviews</span></div>
-                        </div>
-                        <div class="mp-trust-item">
-                            <div class="mp-trust-icon"><i class="fas fa-headset"></i></div>
-                            <div class="mp-trust-text"><strong>Live Support</strong><span>In-app chat &amp; WhatsApp help</span></div>
-                        </div>
-                    </div>
-
-                    <!-- ===== NEX4UP 2.0 HOMEPAGE TOP-5 LEADERBOARD STRIP (Homepage Only) ===== -->
-                    <div class="nex2-home-rank-strip" id="nex2HomeRankStrip">
-                        <div class="nex2-rank-strip-head">
-                            <div>
-                                <div style="font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;">
-                                    <i class="fas fa-crown" style="color:#facc15;"></i>
-                                    <span>Climb the Ranks — Top Malaysian Gamers</span>
-                                </div>
-                                <div style="font-size:12.5px;color:#8aa1c0;">Verified buyers &amp; supporters ranked with their equipped Profile Frames</div>
-                            </div>
-                            <button type="button" class="nex2-top-promo-btn" id="nex2HomeViewRankBtn">See Full Leaderboard &rarr;</button>
-                        </div>
-                        <div class="nex2-rank-strip-grid" id="nex2HomeRankGrid">
-                            <div style="color:#6a7f9e;font-size:12.5px;padding:8px 0;">Loading verified leaderboard...</div>
-                        </div>
                     </div>
                 </div>
 
@@ -12126,6 +12148,7 @@ header,
                         </div>
                     </div>
                     <div class="mp-genre-grid" id="mpGenreGrid"></div>
+                    <button type="button" class="nex-genre-more" id="nexGenreMoreBtn" hidden></button>
                 </div>
 
                 <!-- Preserved Legacy Containers (Hidden when not needed, kept for full compatibility) -->
@@ -12170,6 +12193,45 @@ header,
 
                     <div class="games-grid" id="gamesGrid"></div>
                     <div class="pagination-container" id="paginationContainer"></div>
+                </div>
+
+                <div class="nex-home-extras">
+                    <!-- Marketplace Trust Strip -->
+                    <div class="mp-trust-strip">
+                        <div class="mp-trust-item">
+                            <div class="mp-trust-icon"><i class="fas fa-bolt"></i></div>
+                            <div class="mp-trust-text"><strong>Fast Processing</strong><span id="nexLiveQueueTrustText">1–2 hrs (9AM–12PM Daily)</span></div>
+                        </div>
+                        <div class="mp-trust-item">
+                            <div class="mp-trust-icon"><i class="fas fa-shield-alt"></i></div>
+                            <div class="mp-trust-text"><strong>100% Secure Payment</strong><span>MAE, TNG, ShopeePay &amp; SociaBuzz</span></div>
+                        </div>
+                        <div class="mp-trust-item">
+                            <div class="mp-trust-icon"><i class="fas fa-coins"></i></div>
+                            <div class="mp-trust-text"><strong>Wallet Points Rewards</strong><span>Earn points on orders &amp; reviews</span></div>
+                        </div>
+                        <div class="mp-trust-item">
+                            <div class="mp-trust-icon"><i class="fas fa-headset"></i></div>
+                            <div class="mp-trust-text"><strong>Live Support</strong><span>In-app chat &amp; WhatsApp help</span></div>
+                        </div>
+                    </div>
+
+                    <!-- ===== NEX4UP 2.0 HOMEPAGE TOP-5 LEADERBOARD STRIP (Homepage Only) ===== -->
+                    <div class="nex2-home-rank-strip" id="nex2HomeRankStrip">
+                        <div class="nex2-rank-strip-head">
+                            <div>
+                                <div style="font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;">
+                                    <i class="fas fa-crown" style="color:#facc15;"></i>
+                                    <span>Climb the Ranks — Top Malaysian Gamers</span>
+                                </div>
+                                <div style="font-size:12.5px;color:#8aa1c0;">Verified buyers &amp; supporters ranked with their equipped Profile Frames</div>
+                            </div>
+                            <button type="button" class="nex2-top-promo-btn" id="nex2HomeViewRankBtn">See Full Leaderboard &rarr;</button>
+                        </div>
+                        <div class="nex2-rank-strip-grid" id="nex2HomeRankGrid">
+                            <div style="color:#6a7f9e;font-size:12.5px;padding:8px 0;">Loading verified leaderboard...</div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- ===== PAYMENT METHODS BANNER (Customer View) ===== -->
@@ -32995,6 +33057,83 @@ function renderMarketplaceBreadcrumbs() {
     });
 }
 
+// ----- Home: popular products and shorter genre list -----
+var nexGenresExpanded = false;
+
+function nexGenresBySales(catalog) {
+    function sold(g) { return g.products.reduce(function (n, p) { return n + (Number(p.sold) || 0); }, 0); }
+    return catalog.allGenresList.slice().sort(function (a, b) {
+        return (sold(b) - sold(a)) || (b.products.length - a.products.length);
+    });
+}
+
+function nexUpdateGenreMore(canCollapse, total) {
+    var grid = document.getElementById('mpGenreGrid');
+    var btn = document.getElementById('nexGenreMoreBtn');
+    if (!grid || !btn) return;
+    btn.hidden = !canCollapse;
+    grid.classList.toggle('nex-genres-short', canCollapse && !nexGenresExpanded);
+    btn.setAttribute('aria-expanded', String(nexGenresExpanded));
+    btn.textContent = nexGenresExpanded ? 'Show fewer genres' : ('Show all ' + total + ' genres');
+    btn.onclick = function () {
+        nexGenresExpanded = !nexGenresExpanded;
+        nexUpdateGenreMore(canCollapse, total);
+    };
+}
+
+function nexQuickPrice(g) {
+    var prices = [];
+    if (g.hasVariants && g.variants) {
+        g.variants.forEach(function (v) { if (parseFloat(v.price) > 0) prices.push(parseFloat(v.price)); });
+    }
+    var from = prices.length > 0;
+    var p = from ? Math.min.apply(null, prices.concat([g.price])) : g.price;
+    if (g.discount > 0) p = p * (1 - g.discount / 100);
+    return (from ? 'From ' : '') + 'RM ' + (Number(p) || 0).toFixed(2);
+}
+
+function nexRenderQuickShop(catalog) {
+    var box = document.getElementById('nexQuickShop');
+    var chips = document.getElementById('nexQuickChips');
+    var gridEl = document.getElementById('nexQuickGrid');
+    if (!box || !chips || !gridEl) return;
+
+    var genres = nexGenresBySales(catalog);
+    var picks = [];
+    function canBuy(p) { return p.isOnline !== false && (parseRobuxAmountTitle(p.title) > 0 || (p.quantity || 0) > 0); }
+    // Real best sellers first (up to 4), then the cheapest item from other genres for variety.
+    genres.reduce(function (all, g) { return all.concat(g.products); }, [])
+        .filter(function (p) { return canBuy(p) && p.sold > 0; })
+        .sort(function (a, b) { return b.sold - a.sold; })
+        .slice(0, 4).forEach(function (p) { picks.push(p); });
+    genres.forEach(function (g) {
+        if (picks.length >= 6 || g.products.some(function (p) { return picks.indexOf(p) !== -1; })) return;
+        var best = g.products.filter(canBuy).sort(function (a, b) { return a.price - b.price; })[0];
+        if (best) picks.push(best);
+    });
+    box.hidden = picks.length === 0;
+
+    chips.innerHTML = genres.slice(0, 14).map(function (g, i) {
+        return '<button type="button" class="nex-quick-chip" data-i="' + i + '">' + escapeHtml(g.name) + '</button>';
+    }).join('');
+    chips.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var g = genres[Number(b.getAttribute('data-i'))];
+            selectMarketplaceLevel(g.parentCategory, g.name);
+        });
+    });
+
+    gridEl.innerHTML = picks.map(function (p, i) {
+        return '<button type="button" class="nex-quick-item" data-i="' + i + '">' +
+            '<img src="' + escapeHtml(optimizeDriveImg(p.image || PLACEHOLDER_IMG, 200)) + '" alt="" width="56" height="56" decoding="async" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG;" />' +
+            '<span class="nex-quick-info"><span class="nex-quick-name">' + escapeHtml(p.title) + '</span>' +
+            '<span class="nex-quick-price">' + nexQuickPrice(p) + (p.sold > 0 ? ' <span class="nex-quick-sold">' + Number(p.sold) + ' sold</span>' : '') + '</span></span></button>';
+    }).join('');
+    gridEl.querySelectorAll('button').forEach(function (b) {
+        b.addEventListener('click', function () { openProductModal(picks[Number(b.getAttribute('data-i'))]); });
+    });
+}
+
 function renderMarketplaceCategoriesAndGenres(catalog) {
     var catSection = document.getElementById('mpCategoriesSection');
     var catGrid = document.getElementById('mpCategoryGrid');
@@ -33073,7 +33212,7 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
             cHtml += '<div class="mp-category-card" data-cat="' + escapeHtml(cat.name) + '">';
             cHtml += '<div class="mp-category-thumb">';
             if (imgUrl) {
-                cHtml += '<img src="' + optimizeDriveImg(imgUrl, 400) + '" alt="' + escapeHtml(cat.name) + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\'" />';
+                cHtml += '<img src="' + optimizeDriveImg(imgUrl, 400) + '" alt="' + escapeHtml(cat.name) + '" loading="lazy" decoding="async" onerror="this.outerHTML=\'&lt;i class=&quot;fas ' + getCategoryIcon(cat.name) + ' mp-category-icon-fallback&quot;&gt;&lt;/i&gt;\'" />';
             } else {
                 cHtml += '<i class="fas ' + getCategoryIcon(cat.name) + ' mp-category-icon-fallback"></i>';
             }
@@ -33112,7 +33251,7 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
         genreTitle.innerHTML = '<i class="fas ' + getCategoryIcon(selectedCategory) + '"></i> ' + escapeHtml(selectedCategory) + ' — Select a Genre';
         genreSub.textContent = 'Choose a genre below to filter ' + selectedCategory + ' products';
     } else if (!selectedCategory && currentFilter !== 'hotselling' && !(searchQuery && searchQuery.trim())) {
-        genresToRender = catalog.allGenresList;
+        genresToRender = nexGenresBySales(catalog);
         genreTitle.innerHTML = '<i class="fas fa-layer-group"></i> Browse by Genre';
         genreSub.textContent = 'Jump directly into Robux, Items, Accounts, Diamonds & more';
     }
@@ -33137,11 +33276,12 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
         genresToRender.forEach(function (gObj) {
             var isActive = (selectedCategory === gObj.parentCategory && selectedGenre === gObj.name) ? 'active' : '';
             var gImg = getGenreImage(gObj);
-            var priceText = (gObj.minPrice < Infinity) ? ('From RM ' + gObj.minPrice.toFixed(2)) : (gObj.products.length + ' items');
+            var countText = gObj.products.length + (gObj.products.length === 1 ? ' item' : ' items');
+            var subText = (gObj.minPrice < Infinity) ? ('From RM ' + gObj.minPrice.toFixed(2)) : countText;
             gHtml += '<div class="mp-genre-card ' + isActive + '" data-cat="' + escapeHtml(gObj.parentCategory) + '" data-genre="' + escapeHtml(gObj.name) + '">';
             gHtml += '<div class="mp-genre-thumb">';
             if (gImg) {
-                gHtml += '<img src="' + optimizeDriveImg(gImg, 400) + '" alt="' + escapeHtml(gObj.name) + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\'" />';
+                gHtml += '<img src="' + optimizeDriveImg(gImg, 400) + '" alt="' + escapeHtml(gObj.name) + '" loading="lazy" decoding="async" onerror="this.outerHTML=\'&lt;i class=&quot;fas ' + getGenreIcon(gObj.name) + '&quot;&gt;&lt;/i&gt;\'" />';
             } else {
                 gHtml += '<i class="fas ' + getGenreIcon(gObj.name) + '"></i>';
             }
@@ -33149,7 +33289,7 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
             gHtml += '<div class="mp-genre-info">';
             gHtml += '<div class="mp-genre-parent-tag">' + escapeHtml(gObj.parentCategory) + '</div>';
             gHtml += '<div class="mp-genre-title">' + escapeHtml(gObj.name) + '</div>';
-            gHtml += '<div class="mp-genre-sub">' + gObj.products.length + ' items &bull; ' + priceText + '</div>';
+            gHtml += '<div class="mp-genre-sub">' + subText + '</div>';
             gHtml += '</div></div>';
         });
 
@@ -33165,6 +33305,9 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
     } else {
         genreSection.style.display = 'none';
     }
+
+    nexUpdateGenreMore(!selectedCategory && genresToRender.length > 8, genresToRender.length);
+    nexRenderQuickShop(catalog);
 
     // 3. Update Product Section Heading
     if (selectedCategory && selectedGenre) {
