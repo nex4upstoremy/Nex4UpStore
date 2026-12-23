@@ -11741,6 +11741,76 @@ header,
     .game-card .desc { display: none; }
     .game-card .add-btn, .game-card .select-options-btn { min-height: 42px; }
 }
+
+/* ===== NEX4UP: PRODUCT, CART & CHECKOUT ===== */
+.mp-modal-top-grid > * { min-width: 0; }
+.product-panel .product-gallery .thumbnails img:only-child { display: none; }
+.buy-now-btn { justify-content: center; }
+.payment-method-option input { display: block !important; position: absolute; opacity: 0; width: 1px; height: 1px; }
+.payment-method-option:focus-within { outline: 3px solid var(--nex-blue, #56B9E9); outline-offset: 2px; }
+.payment-method-option .pm-logo-sbz { background: linear-gradient(135deg, #00c853, #1b5e20) !important; color: #fff !important; }
+.nex-co-total { margin-right: auto; display: flex; flex-direction: column; justify-content: center; font-size: 12px; color: var(--nex-text-secondary, #91A0B5); }
+.nex-co-total strong { white-space: nowrap; font-size: 19px; line-height: 1.2; color: var(--nex-gold, #E8C568); }
+.cart-item .qty-step-btn { width: 36px; height: 36px; border-radius: 10px; font-size: 16px; }
+.cart-item .qty-step-val { min-width: 26px; font-size: 15px; }
+.cart-item .remove-btn { min-width: 40px; min-height: 40px; }
+@media (max-width: 768px) {
+    .product-overlay, .checkout-overlay { align-items: flex-end; }
+    .product-panel, .checkout-panel { width: 100% !important; max-width: none !important; max-height: 94vh !important; max-height: 94dvh !important; border-radius: 22px 22px 0 0 !important; border-width: 1px 0 0 !important; padding: 18px 16px 0 !important; overflow-x: hidden; }
+    .product-panel::after { content: ""; display: block; height: 24px; }
+    .mp-modal-top-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; }
+    .product-panel .product-gallery .main-img { height: 210px; border-radius: 16px; }
+    .product-panel .close-product { top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; background: rgba(11, 14, 20, 0.75); color: #fff; font-size: 20px; z-index: 6; }
+    .product-panel .product-actions { position: sticky; bottom: 0; z-index: 5; display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: stretch !important; gap: 8px !important; box-sizing: border-box; width: calc(100% + 32px) !important; max-width: none !important; margin: 14px -16px 0 !important; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)) !important; background: #121821; border-top: 1px solid #243347; }
+    .product-panel .product-actions .qty-controls { flex: 0 0 auto; width: auto !important; display: flex; align-items: center; justify-content: center; }
+    .product-panel .product-actions .qty-controls .qty-btn { min-width: 32px; min-height: 40px; }
+    .product-panel .product-actions .qty-controls .qty-input { width: 30px !important; }
+    .product-panel .product-actions .add-btn, .product-panel .product-actions .buy-now-btn { flex: 1 1 0; min-width: 0; width: auto !important; min-height: 48px; padding: 0 6px !important; font-size: 13.5px !important; justify-content: center; white-space: nowrap; }
+    .product-panel .product-actions .add-btn { background: transparent; border: 1.5px solid var(--nex-gold, #E8C568); color: var(--nex-gold, #E8C568); }
+    .product-panel .product-actions .add-btn i, .product-panel .product-actions .buy-now-btn i { display: none; }
+    .checkout-form .field input, .checkout-form .field textarea, .checkout-form .field select { font-size: 16px !important; min-height: 48px; }
+    .checkout-actions { position: sticky; bottom: 0; z-index: 5; box-sizing: border-box; width: calc(100% + 32px) !important; max-width: none !important; gap: 8px; margin: 4px -16px 0 !important; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #121821; border-top: 1px solid #243347; align-items: stretch; }
+    .checkout-actions button { min-height: 48px; padding: 0 16px !important; font-size: 14px; white-space: nowrap; }
+    .checkout-actions .place-order-btn i { display: none; }
+    .checkout-actions .place-order-btn { flex: 0 1 auto; font-size: 15px; }
+    .toast { top: 12px; bottom: auto !important; left: 12px; right: 12px !important; max-width: none !important; width: auto !important; padding: 12px 16px; border-radius: 16px; font-size: 14px; }
+    body:has(.cart-overlay.open) .toast { top: auto; }
+}
+body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
+@media (max-width: 360px) {
+    .product-panel .product-actions .add-btn, .product-panel .product-actions .buy-now-btn { font-size: 12px !important; }
+    .product-panel .product-actions .qty-controls .qty-btn { min-width: 26px; padding: 0; }
+    .checkout-actions button { padding: 0 12px !important; font-size: 13px; }
+    .nex-co-total strong { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes nexSheetUp { from { transform: translateY(48px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes nexPopIn { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes nexRise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes nexBump { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.35); } }
+    @keyframes nexGlow { 0% { background: rgba(232, 197, 104, 0.28); } 100% { background: #0b0e14; } }
+    @keyframes nexDrop { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .product-overlay.open, .checkout-overlay.open { animation: fadeIn 0.18s ease-out; }
+    .product-overlay.open .product-panel, .checkout-overlay.open .checkout-panel { animation: nexPopIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .nex-intro .nex-quick-item { animation: nexRise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .nex-intro .nex-quick-item:nth-child(2) { animation-delay: 0.05s; }
+    .nex-intro .nex-quick-item:nth-child(3) { animation-delay: 0.1s; }
+    .nex-intro .nex-quick-item:nth-child(4) { animation-delay: 0.15s; }
+    .nex-intro .nex-quick-item:nth-child(5) { animation-delay: 0.2s; }
+    .nex-intro .nex-quick-item:nth-child(6) { animation-delay: 0.25s; }
+    .nex-fade { animation: nexRise 0.28s ease-out; }
+    .nex-bump { animation: nexBump 0.36s ease-out; }
+    #cartCount, .nex-co-total strong { display: inline-block; transform-origin: left center; }
+    .cart-item.just-added { animation: nexGlow 0.9s ease-out; }
+    .cart-added-banner { animation: nexDrop 0.25s ease-out; }
+    .payment-method-option.selected .pm-check { animation: nexBump 0.3s ease-out; }
+    .nex-quick-item, .nex-quick-chip, .mp-category-card, .mp-genre-card, .add-btn, .buy-now-btn, .checkout-btn, .place-order-btn, .payment-method-option { transition: transform 0.15s ease-out, border-color 0.2s, background 0.2s; }
+    .nex-quick-item:active, .nex-quick-chip:active, .mp-category-card:active, .mp-genre-card:active, .add-btn:active, .buy-now-btn:active, .checkout-btn:active, .place-order-btn:active, .payment-method-option:active { transform: scale(0.97) !important; }
+    @media (max-width: 768px) {
+        .product-overlay.open .product-panel, .checkout-overlay.open .checkout-panel { animation: nexSheetUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .toast { animation: nexDrop 0.25s ease-out; }
+    }
+}
 </style>
 <script>
 (function() {
@@ -15109,7 +15179,7 @@ header,
             <h2><i class="fas fa-shopping-bag"></i> Complete Order</h2>
             <p class="sub">Please fill in your details to place the order.</p>
             <form class="checkout-form" id="checkoutForm">
-                <div class="field"><label for="checkoutPhone">Phone Number *</label><input type="tel" id="checkoutPhone" required placeholder="012-3456789" /></div>
+                <div class="field"><label for="checkoutPhone">Phone Number *</label><input type="tel" id="checkoutPhone" required placeholder="012-3456789" autocomplete="tel" /></div>
                 <div id="gameIdFields"></div>
 
                 <!-- ✅ SHIPPING FORM (auto-shown if cart has physical items) -->
@@ -15156,7 +15226,7 @@ header,
                     </div>
                 </div>
 
-                <div class="field"><label for="checkoutEmail">Email Address *</label><input type="email" id="checkoutEmail" required placeholder="you@example.com" /><span class="hint">We'll send order confirmation and payment instructions to this email.</span></div>
+                <div class="field"><label for="checkoutEmail">Email Address *</label><input type="email" id="checkoutEmail" required placeholder="you@example.com" autocomplete="email" /><span class="hint">We'll send order confirmation and payment instructions to this email.</span></div>
                 <div class="field">
                     <label for="promoCode">Promo Code</label>
                     <div class="promo-group">
@@ -15228,6 +15298,7 @@ header,
                 <div class="order-summary" id="checkoutSummary"></div>
                 <div id="checkoutError" class="checkout-error"></div>
                 <div class="checkout-actions">
+                    <div class="nex-co-total">Total <strong id="nexCoTotal">RM 0.00</strong></div>
                     <button type="button" class="cancel-btn" id="checkoutCancel">Cancel</button>
                     <button type="submit" class="place-order-btn"><i class="fas fa-check"></i> Place Order</button>
                 </div>
@@ -20479,9 +20550,42 @@ html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '"
         }
         window.updateCartItemQty = updateCartItemQty;
 
+        // Plays a short CSS animation again on the same element.
+        function nexReplay(el, cls) {
+            if (!el || !el.classList) return;
+            el.classList.remove(cls);
+            void el.offsetWidth;
+            el.classList.add(cls);
+        }
+
+        // Type a game detail once: empty boxes with the same name on other items are filled in too.
+        function nexFillSameDetails(input) {
+            var value = String(input.value || '').trim();
+            if (!value) return 0;
+            var filled = 0;
+            document.querySelectorAll('#gameIdFields .dyn-req-input').forEach(function(other) {
+                if (other === input || String(other.value || '').trim()) return;
+                if (other.tagName !== input.tagName || other.dataset.fieldId !== input.dataset.fieldId) return;
+                if (other.dataset.itemIndex === input.dataset.itemIndex) return;
+                other.value = value;
+                if (other.value !== value) { other.value = ''; return; }
+                other.dispatchEvent(new Event('input', { bubbles: true }));
+                filled++;
+            });
+            return filled;
+        }
+        document.addEventListener('change', function(e) {
+            var el = e.target;
+            if (!el || !el.classList || !el.classList.contains('dyn-req-input') || !el.closest('#gameIdFields')) return;
+            if (nexFillSameDetails(el) > 0) showToast('Filled in for your other items too. You can change them.');
+        });
+
+        var _nexLastCartCount = null;
         function renderCart() {
             var count = 0;
             for (var i = 0; i < cart.length; i++) count += cart[i].quantity;
+            if (_nexLastCartCount !== null && count > _nexLastCartCount) nexReplay(cartCount, 'nex-bump');
+            _nexLastCartCount = count;
             var rewardsPreviewEl = document.getElementById('cartRewardsPreview');
             var countChip = document.getElementById('cartDrawerCountChip');
             cartCount.textContent = count;
@@ -20936,6 +21040,12 @@ function updateCheckoutSummary() {
     checkoutSummary.innerHTML = summaryHtml;
 
     checkoutSummary.dataset.total = total.toFixed(2);
+    var coTotal = document.getElementById('nexCoTotal');
+    var coText = CURRENCY + ' ' + total.toFixed(2);
+    if (coTotal && coTotal.textContent !== coText) {
+        coTotal.textContent = coText;
+        if (typeof nexReplay === 'function') nexReplay(coTotal, 'nex-bump');
+    }
 }
 
 // ===== LOYALTY POINTS STATE =====
@@ -26156,7 +26266,7 @@ function loadOrders() {
                     modalAddBtn.style.opacity = '0.5';
                 } else {
             var preOrderNote = (game.productType === 'physical') ? ' · Pre-Order (Ships 13th of month)' : '';
-                    productModalStock.innerHTML = 'Stock: ' + stock + ' | Sold: ' + (game.sold || 0) + escapeHtml(preOrderNote) +
+                    productModalStock.innerHTML = (stock >= 999999 ? 'In stock' : 'Stock: ' + stock) + ' | Sold: ' + (game.sold || 0) + escapeHtml(preOrderNote) +
                         '<span class="verified-activity-pill"><i class="fas fa-shield-check"></i> Verified Instant Processing</span>';
                     productModalStock.className = 'product-stock';
                     modalQtyInput.disabled = false;
@@ -26173,6 +26283,8 @@ function loadOrders() {
             loadProductReviews(game.id);
 
             productOverlay.classList.add('open');
+            var panelEl = productOverlay.querySelector('.product-panel');
+            if (panelEl) panelEl.scrollTop = 0;
         }
 
         function closeProductModal() {
@@ -26183,6 +26295,11 @@ function loadOrders() {
         }
 
         productClose.addEventListener('click', closeProductModal);
+        document.addEventListener('keydown', function(e) {
+            if (e.key !== 'Escape') return;
+            if (cartOverlay && cartOverlay.classList.contains('open')) closeCartDrawer();
+            else if (productOverlay.classList.contains('open')) closeProductModal();
+        });
         productOverlay.addEventListener('click', function(e) { if (e.target === productOverlay) closeProductModal(); });
 
         modalQtyMinus.addEventListener('click', function() {
@@ -33059,6 +33176,8 @@ function renderMarketplaceBreadcrumbs() {
 
 // ----- Home: popular products and shorter genre list -----
 var nexGenresExpanded = false;
+var nexLastView = null;
+var nexIntroDone = false;
 
 function nexGenresBySales(catalog) {
     function sold(g) { return g.products.reduce(function (n, p) { return n + (Number(p.sold) || 0); }, 0); }
@@ -33112,6 +33231,11 @@ function nexRenderQuickShop(catalog) {
         if (best) picks.push(best);
     });
     box.hidden = picks.length === 0;
+    if (picks.length && !nexIntroDone) {
+        nexIntroDone = true;
+        box.classList.add('nex-intro');
+        setTimeout(function () { box.classList.remove('nex-intro'); }, 1000);
+    }
 
     chips.innerHTML = genres.slice(0, 14).map(function (g, i) {
         return '<button type="button" class="nex-quick-chip" data-i="' + i + '">' + escapeHtml(g.name) + '</button>';
@@ -33308,6 +33432,9 @@ function renderMarketplaceCategoriesAndGenres(catalog) {
 
     nexUpdateGenreMore(!selectedCategory && genresToRender.length > 8, genresToRender.length);
     nexRenderQuickShop(catalog);
+    var viewKey = [selectedCategory, selectedGenre, currentFilter].join('|');
+    if (nexLastView !== null && nexLastView !== viewKey) nexReplay(document.getElementById('gamesGrid'), 'nex-fade');
+    nexLastView = viewKey;
 
     // 3. Update Product Section Heading
     if (selectedCategory && selectedGenre) {
