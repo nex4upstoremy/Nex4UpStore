@@ -11811,6 +11811,49 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
         .toast { animation: nexDrop 0.25s ease-out; }
     }
 }
+
+/* ===== NEX4UP: HOT BADGE, PAYMENT & TRACKING ===== */
+.nex-hot { position: absolute; left: 10px; bottom: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 6px; border-radius: 999px; background: rgba(26, 12, 8, 0.88); border: 1px solid #ff7a3d; color: #ffd9a8; font-size: 11.5px; font-weight: 800; line-height: 1; pointer-events: none; }
+.nex-hot svg { width: 16px; height: 16px; overflow: visible; }
+.nex-hot .f1 { fill: #ff6a2b; }
+.nex-hot .f2 { fill: #ffd45e; }
+.nex-hot path { transform-box: fill-box; transform-origin: 50% 100%; }
+.mp-modal-badges .nex-hot { position: static; }
+.nex-quick-item { position: relative; }
+.nex-quick-item .nex-hot { left: 4px; top: 4px; bottom: auto; width: 22px; height: 22px; padding: 0; justify-content: center; }
+.nex-quick-item .nex-hot svg { width: 14px; height: 14px; }
+.nex-quick-item .nex-hot span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#mpGenreQuickPills .page-btn { min-height: 40px; padding: 0 14px !important; border-radius: 999px; border: 1px solid #2e425f; background: #151E2B; color: var(--nex-text-primary, #F2F4F8); font: inherit; font-size: 13px !important; font-weight: 700; cursor: pointer; }
+#mpGenreQuickPills .page-btn.active { background: var(--nex-gold, #E8C568); border-color: var(--nex-gold, #E8C568); color: #0b0e14; }
+.nex-qr-save { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 10px; padding: 0 18px; border-radius: 999px; background: #0b0e14; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
+.nex-change-receipt { display: inline-flex; align-items: center; min-height: 40px; color: var(--nex-blue, #56B9E9); font-size: 13.5px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.nex-next { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: #151E2B; color: #cbd5e1; font-size: 13px; line-height: 1.45; }
+.track-results .order-item .order-status { background: #24344d; color: #dbe7f5; }
+.track-results .order-item .order-status.awaiting-payment { background: #4a3510; color: #ffd37a; }
+.track-results .order-item .order-status.awaiting-verification, .track-results .order-item .order-status.payment-verifying { background: #12344a; color: #8ed4ff; }
+.track-results .order-item .order-status[class*="paid"], .track-results .order-item .order-status.shipped, .track-results .order-item .order-status.delivered, .track-results .order-item .order-status.completed { background: #143a20; color: #8be3a1; }
+.track-results .order-item > div { margin-top: 4px; }
+@media (max-width: 768px) {
+    .qr-overlay, .track-overlay { align-items: flex-end !important; }
+    .qr-panel, .track-panel { width: 100% !important; max-width: none !important; max-height: 94vh !important; max-height: 94dvh !important; border-radius: 22px 22px 0 0 !important; border-width: 1px 0 0 !important; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)) !important; }
+    .qr-success-icon { width: 44px !important; height: 44px !important; font-size: 20px !important; margin: 0 auto 8px !important; }
+    .qr-panel .qr-sub { margin-bottom: 12px !important; }
+    .qr-display img { max-height: 300px; width: auto; max-width: 100%; }
+    .track-form { flex-wrap: nowrap !important; flex-direction: row !important; }
+    .track-form input { min-width: 0; font-size: 16px !important; min-height: 48px; }
+    .track-form button { flex: 0 0 auto; width: auto !important; min-height: 48px; padding: 0 18px !important; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes nexFlame { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 25% { transform: scale(0.94, 1.1) rotate(2deg); } 50% { transform: scale(1.05, 0.94) rotate(-1deg); } 75% { transform: scale(0.96, 1.07) rotate(3deg); } }
+    @keyframes nexPulse { 0% { box-shadow: 0 0 0 0 rgba(232, 197, 104, 0.55); } 70%, 100% { box-shadow: 0 0 0 9px rgba(232, 197, 104, 0); } }
+    .nex-hot .f1 { animation: nexFlame 0.9s ease-in-out infinite; }
+    .nex-hot .f2 { animation: nexFlame 0.65s ease-in-out infinite reverse; }
+    .track-results .order-step.active .order-step-dot { animation: nexPulse 1.8s ease-out infinite; }
+    .qr-overlay.open .qr-panel, .track-overlay.open .track-panel { animation: nexPopIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .qr-overlay.open .qr-success-icon, .receipt-success > i { animation: nexBump 0.5s ease-out 0.15s; }
+    .track-results .order-item { animation: nexRise 0.3s ease-out both; }
+    @media (max-width: 768px) { .qr-overlay.open .qr-panel, .track-overlay.open .track-panel { animation: nexSheetUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); } }
+}
 </style>
 <script>
 (function() {
@@ -15452,6 +15495,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                 2. Scan the QR code above<br />
                 3. Pay the exact amount shown
             </div>
+            <p class="nex-next" id="nexSamePhoneTip"><strong>Paying on this phone?</strong> Tap Save QR, then open your payment app and choose the QR from your photos.</p>
 
             <div class="receipt-upload-section" id="receiptUploadSection">
                 <h4 id="receiptSectionTitle"><i class="fas fa-receipt"></i> Upload Payment Receipt</h4>
@@ -15464,6 +15508,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                 <div class="receipt-preview" id="receiptPreview">
                     <img id="receiptPreviewImg" src="" alt="Receipt preview" />
                     <span class="preview-name" id="receiptPreviewName"></span>
+                    <label for="receiptFileInput" class="nex-change-receipt">Choose a different file</label>
                 </div>
                 <div id="receiptUploadStatusBox" style="display:none; align-items:center; gap:8px; background:#0b0e14; border:1px solid #1e2a3a; border-radius:10px; padding:9px 12px; font-size:12.5px; color:#8aa1c0; margin-top:8px;">
                     <i class="fas fa-spinner fa-spin" id="receiptUploadStatusIcon" style="color:#f7d875;"></i>
@@ -19949,6 +19994,7 @@ html += '</div>';
                 html += '<div class="img-wrap">';
 html += '<img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '" alt="' + game.title + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=PLACEHOLDER_IMG;" />';
                 if (game.badge) html += '<span class="badge-top">' + game.badge + '</span>';
+                if (typeof nexHotBadge === 'function') html += nexHotBadge(game);
                 if (isAdmin) {
                     html += '<button class="edit-product-btn" data-id="' + game.id + '" title="Edit product"><i class="fas fa-edit"></i></button>';
                 } else {
@@ -22764,6 +22810,10 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
             }
 
             document.getElementById('qrOverlay').classList.add('open');
+            var qrPanelEl = document.querySelector('#qrOverlay .qr-panel');
+            if (qrPanelEl) qrPanelEl.scrollTop = 0;
+            var samePhoneTip = document.getElementById('nexSamePhoneTip');
+            if (samePhoneTip) samePhoneTip.style.display = (method === 'sociabuzz') ? 'none' : 'block';
             loadQRForMethod(method);
         }
 
@@ -22849,7 +22899,8 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 var dataUrl = qrs && qrs[method];
                 if (dataUrl) {
                     display.innerHTML = '<img src="' + dataUrl + '" alt="' + currentQRMethodLabel + ' QR" />' +
-                        '<span class="qr-method-label">' + currentQRMethodLabel + '</span>';
+                        '<span class="qr-method-label">' + currentQRMethodLabel + '</span>' +
+                        '<a class="nex-qr-save" href="' + dataUrl + '" download="NEX4UP-' + method + '-QR.png" target="_blank" rel="noopener"><i class="fas fa-download"></i> Save QR</a>';
                 } else {
                     display.innerHTML = '<div class="qr-loading" style="color:#ff6b6b;">' +
                         '<i class="fas fa-exclamation-triangle"></i><br />QR code not found for ' + currentQRMethodLabel + '.<br />Please contact support.</div>';
@@ -23116,7 +23167,10 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                 if (uploadArea) uploadArea.style.display = 'none';
 
                 var uploadBtn = document.getElementById('receiptUploadBtn');
-                if (uploadBtn) uploadBtn.disabled = false;
+                if (uploadBtn) {
+                    uploadBtn.disabled = false;
+                    if (uploadBtn.scrollIntoView) uploadBtn.scrollIntoView({ block: 'center' });
+                }
             };
 
             var reader = new FileReader();
@@ -26030,6 +26084,36 @@ function loadOrders() {
                 setTimeout(function() { trackSubmit.click(); }, 300);
             }
         });
+        function nexOrderStage(status) {
+            var s = String(status || '').toLowerCase();
+            if (/cancel|refund/.test(s)) return 0;
+            if (/delivered|completed|received|to review/.test(s)) return 5;
+            if (/^shipped|to receive/.test(s)) return 4;
+            if (/verif/.test(s)) return 2;
+            if (/^paid|to ship/.test(s)) return 3;
+            return 1;
+        }
+
+        function nexTrackSteps(stage) {
+            if (!stage) return '';
+            return '<div class="order-progress-track" style="margin:12px 0 8px;">' + ['Placed', 'Payment Sent', 'Verified', 'Completed'].map(function(label, i) {
+                var n = i + 1;
+                return '<div class="order-step ' + (n < stage ? 'done' : (n === stage ? 'active' : '')) + '"><div class="order-step-dot">' +
+                    (n < stage ? '<i class="fas fa-check"></i>' : n) + '</div><div class="order-step-label">' + label + '</div></div>';
+            }).join('') + '</div>';
+        }
+
+        function nexNextStep(stage) {
+            return '<p class="nex-next">' + [
+                'This order is closed. If you already paid, please message us with your Order ID.',
+                'Pay and upload your receipt so we can start your order.',
+                'We have your payment details and are checking them. You don\'t need to do anything.',
+                'Payment confirmed. We\'re preparing your order.',
+                'Your order is on its way.',
+                'Order complete. Thank you!'
+            ][stage] + '</p>';
+        }
+
         window.renderTrackedOrderCard = function(res) {
             if (!trackResults) return;
             if (!res || !res.success) {
@@ -26040,20 +26124,8 @@ function loadOrders() {
             window._nexActiveTrackedOrderId = String(res.orderId || '');
             var st = String(res.status || 'Awaiting Payment');
             var statusClass = st.toLowerCase().replace(/\s+/g, '-');
-            var curStep = 1;
-            if (st === 'Awaiting Verification' || st === 'Payment Verifying' || res.receiptNumber || res.hasReceipt) curStep = 2;
-            if (st === 'Paid' || st === 'Paid — Awaiting Shipment') curStep = 3;
-            if (st === 'Shipped' || st === 'Delivered') curStep = 4;
-            var stepsHtml = '';
-            if (st !== 'Cancelled' && st !== 'Refunded') {
-                var sLabels = ['Placed', 'Payment Sent', 'Verified', 'Completed'];
-                stepsHtml = '<div class="order-progress-track" style="margin:10px 0 8px;">';
-                for (var sp = 1; sp <= 4; sp++) {
-                    var cls = sp < curStep ? 'done' : (sp === curStep ? 'active' : '');
-                    stepsHtml += '<div class="order-step ' + cls + '"><div class="order-step-dot">' + (sp < curStep ? '<i class="fas fa-check"></i>' : sp) + '</div><div class="order-step-label">' + sLabels[sp - 1] + '</div></div>';
-                }
-                stepsHtml += '</div>';
-            }
+            var cardStage = nexOrderStage(st);
+            if (cardStage === 1 && (res.receiptNumber || res.hasReceipt)) cardStage = 2;
             var actionBtn = '';
             if (st === 'Awaiting Payment') {
                 var mk = escapeHtml(res.methodKey || 'mae');
@@ -26070,7 +26142,7 @@ function loadOrders() {
                     (res.items ? '<div><strong>Items:</strong> ' + escapeHtml(res.items) + '</div>' : '') +
                     '<div><strong>Method:</strong> ' + escapeHtml(res.paymentMethod || '-') + ' | <strong>Total:</strong> ' + CURRENCY + ' ' + (parseFloat(res.amount) || 0).toFixed(2) + '</div>' +
                     '<div><strong>Status:</strong> <span class="order-status ' + statusClass + '">' + escapeHtml(st) + '</span></div>' +
-                    trackInfo + stepsHtml + actionBtn +
+                    trackInfo + nexTrackSteps(cardStage) + nexNextStep(cardStage) + actionBtn +
                 '</div>';
             if (window.NexQueueUi && typeof window.NexQueueUi.fetchOrderQueueBadge === 'function') {
                 window.NexQueueUi.fetchOrderQueueBadge(res.orderId, 'nexTrackLiveQueueBadge');
@@ -26111,6 +26183,7 @@ function loadOrders() {
                     html += renderCustomerOrderRequirementsHtml(o);
                 }
                 html += '<div><strong>Date:</strong> ' + escapeHtml(date) + '</div>';
+                html += nexTrackSteps(nexOrderStage(status)) + nexNextStep(nexOrderStage(status));
                 html += payBtn;
                 html += '</div>';
             }
@@ -26285,6 +26358,10 @@ function loadOrders() {
             productOverlay.classList.add('open');
             var panelEl = productOverlay.querySelector('.product-panel');
             if (panelEl) panelEl.scrollTop = 0;
+            setTimeout(function() {
+                var badgeRow = document.getElementById('productModalBadges');
+                if (badgeRow && currentModalGameId === game.id && !badgeRow.querySelector('.nex-hot')) badgeRow.insertAdjacentHTML('beforeend', nexHotBadge(game));
+            }, 0);
         }
 
         function closeProductModal() {
@@ -27830,6 +27907,7 @@ function submitInlineReview() {
                 html += '<div class="game-card" data-id="' + game.id + '">';
                 html += '<div class="img-wrap"><img src="' + optimizeDriveImg(game.image || PLACEHOLDER_IMG, 400) + '" alt="' + game.title + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=PLACEHOLDER_IMG;"/>';
                 if (game.badge) html += '<span class="badge-top">' + game.badge + '</span>';
+                if (typeof nexHotBadge === 'function') html += nexHotBadge(game);
                 html += '</div><div class="card-body">';
                 html += '<h3>' + game.title + '</h3>';
                 html += '<div class="category">' + (game.category || 'General') + '</div>';
@@ -33176,6 +33254,24 @@ function renderMarketplaceBreadcrumbs() {
 
 // ----- Home: popular products and shorter genre list -----
 var nexGenresExpanded = false;
+var nexHotCache = { src: null, ids: {} };
+
+// Hot = one of the 8 best sellers, with at least 3 sold.
+function nexIsHot(g) {
+    if (!g || typeof allGames === 'undefined' || !allGames) return false;
+    if (nexHotCache.src !== allGames) {
+        nexHotCache = { src: allGames, ids: {} };
+        allGames.filter(function (x) { return (Number(x.sold) || 0) >= 3; })
+            .sort(function (a, b) { return b.sold - a.sold; })
+            .slice(0, 8).forEach(function (x) { nexHotCache.ids[x.id] = true; });
+    }
+    return !!nexHotCache.ids[g.id];
+}
+
+function nexHotBadge(g) {
+    if (!nexIsHot(g)) return '';
+    return '<span class="nex-hot"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="f1" d="M12 1.5c.6 3.6-1.6 5.3-3.4 7.4C6.900 10.900 5.500 12.800 5.500 15.600a6.500 6.500 0 0 0 13 0c0-3.300-1.700-5.100-2.900-7.100-.5 1.400-1.200 2.200-2.200 2.800.6-3.700-.1-7.100-1.400-9.800z"/><path class="f2" d="M12 13c-1.500 1.600-2.700 2.700-2.700 4.500a2.700 2.700 0 0 0 5.400 0c0-1.800-1.200-2.900-2.700-4.500z"/></svg><span>Hot</span></span>';
+}
 var nexLastView = null;
 var nexIntroDone = false;
 
@@ -33250,7 +33346,7 @@ function nexRenderQuickShop(catalog) {
     gridEl.innerHTML = picks.map(function (p, i) {
         return '<button type="button" class="nex-quick-item" data-i="' + i + '">' +
             '<img src="' + escapeHtml(optimizeDriveImg(p.image || PLACEHOLDER_IMG, 200)) + '" alt="" width="56" height="56" decoding="async" onerror="this.onerror=null;this.src=PLACEHOLDER_IMG;" />' +
-            '<span class="nex-quick-info"><span class="nex-quick-name">' + escapeHtml(p.title) + '</span>' +
+            nexHotBadge(p) + '<span class="nex-quick-info"><span class="nex-quick-name">' + escapeHtml(p.title) + '</span>' +
             '<span class="nex-quick-price">' + nexQuickPrice(p) + (p.sold > 0 ? ' <span class="nex-quick-sold">' + Number(p.sold) + ' sold</span>' : '') + '</span></span></button>';
     }).join('');
     gridEl.querySelectorAll('button').forEach(function (b) {
