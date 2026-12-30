@@ -11941,6 +11941,146 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
     } catch (e) {}
 })();
 </script>
+<style id="nex4up-polish">
+/* =====================================================================
+   NEX4UP POLISH (Dec 2026). Same brand and colours; clearer layout,
+   easier tapping and reading. Remove this block to undo the styling.
+   ===================================================================== */
+:root {
+    --np-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --np-muted: #9fb1cb;
+    color-scheme: dark;
+}
+::selection { background: #f7d875; color: #0b0e14; }
+html { -webkit-tap-highlight-color: transparent; scrollbar-color: #2e425f #0b0e14; }
+h1, h2, h3, .mp-section-title { text-wrap: balance; }
+.price, .badge, .mp-hero-stats-row, .nex2-rank-mini-card, .checkout-overlay, .cart-overlay { font-variant-numeric: tabular-nums; }
+
+/* Reading: grey text was too dark on navy */
+.mp-section-sub, .mp-category-meta, .game-card .stock-info,
+.mp-card-Dynamic-tags, .nex-tagline { color: var(--np-muted) !important; }
+[style*="color:#6a7f9e"], [style*="color: #6a7f9e"] { color: var(--np-muted) !important; }
+.mp-section-title { font-size: 22px; letter-spacing: -0.02em; }
+.mp-section-header { margin-bottom: 14px; }
+#mpCategoriesSection, #mpGenresSection, #mpProductsSection { padding-top: 12px; }
+
+/* Keyboard focus is always visible */
+:is(a, button, input, select, textarea, [role="button"], [tabindex="0"]):focus-visible {
+    outline: 3px solid #56B9E9 !important;
+    outline-offset: 2px !important;
+}
+
+/* Press feedback; only named properties move */
+button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { touch-action: manipulation; }
+:is(.add-btn, .select-options-btn, .cart-btn, .track-btn, .nav-cat-btn, .nex2-nav-btn, .place-order-btn,
+    .nex-genre-more, .wishlist-btn, .mp-category-card, .mp-genre-card, .payment-method-option) {
+    transition: transform 160ms var(--np-ease), background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease, color 160ms ease;
+}
+:is(.add-btn, .select-options-btn, .cart-btn, .track-btn, .nav-cat-btn, .nex2-nav-btn, .place-order-btn,
+    .nex-genre-more, .wishlist-btn, .mp-category-card, .mp-genre-card, .payment-method-option):active:not(:disabled) {
+    transform: scale(0.97) !important;
+}
+@media (hover: none) {
+    .game-card:hover, .mp-category-card:hover:not(:active), .mp-genre-card:hover:not(:active) { transform: none !important; }
+    .game-card:hover .img-wrap img, .mp-category-card:hover .mp-category-thumb img { transform: none !important; }
+}
+
+/* Product cards */
+.game-card .card-body h3 { text-wrap: pretty; letter-spacing: -0.01em; }
+.game-card .mp-card-Dynamic-tags { flex-wrap: nowrap !important; min-width: 0; }
+.game-card .mp-card-Dynamic-tags > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.game-card .mp-delivery-tag { flex-shrink: 0; }
+.game-card .stock-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.game-card .wishlist-btn { width: 40px; height: 40px; }
+
+@media (min-width: 1024px) {
+    /* One clean header row */
+    header { flex-wrap: nowrap !important; padding-top: 12px !important; padding-bottom: 12px !important; gap: 24px; }
+    .logo { flex: 0 0 auto; gap: 8px; }
+    .logo .logo-icon { width: 52px; height: 52px; object-fit: contain; }
+    .logo .logo-text, .logo .logo-text span { font-size: 32px; line-height: 1; }
+    .header-controls { flex: 1 1 auto; flex-wrap: nowrap !important; justify-content: flex-end; min-width: 0; gap: 12px; }
+    .search-wrapper { flex: 1 1 auto; min-width: 160px; max-width: 460px; }
+    .search-wrapper .search-box { width: 100%; }
+    .cart-btn { font-size: 16px; padding: 10px 16px; min-height: 44px; }
+    .cart-btn i { font-size: 17px; }
+    .track-btn { font-size: 14px; min-height: 44px; white-space: nowrap; }
+    .nav-cat-btn { min-height: 44px; }
+    #nex2NotifBtn, #profileToggle { min-width: 44px; min-height: 44px; }
+    .nex2-primary-nav { padding-left: 40px; padding-right: 40px; }
+    .nex2-nav-btn { min-height: 38px; }
+
+    /* Even rows, no gaps at the end */
+    .mp-category-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .mp-category-thumb { height: 124px; }
+    .mp-genre-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+
+    .game-card .card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .game-card .card-footer .price { flex: 1 1 auto; }
+    .game-card .card-footer .add-btn, .game-card .card-footer .select-options-btn { flex: 1 0 100%; min-height: 44px; justify-content: center; }
+}
+@media (min-width: 1024px) and (max-width: 1439px) { #gamesGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@media (min-width: 1024px) and (max-width: 1500px) { .nex2-brand-tagline { display: none !important; } }
+
+/* Phone: big enough to tap, search gets its own row */
+@media (max-width: 768px) {
+    header { flex-wrap: wrap !important; gap: 8px !important; padding: 8px 12px !important; }
+    .header-controls { display: contents !important; }
+    .logo { width: auto !important; min-width: 0 !important; margin-right: auto; order: 0 !important; }
+    .logo .mobile-emblem { display: none !important; }
+    .logo .logo-text { display: flex !important; align-items: baseline; }
+    .logo .logo-text, .logo .logo-text span { font-size: 26px !important; line-height: 40px !important; }
+    .nav-cat-dropdown { order: 1 !important; }
+    .nav-cat-dropdown { position: static !important; }
+    .nav-cat-menu { left: 12px !important; right: 12px !important; top: 60px !important; width: auto !important; min-width: 0 !important; max-width: none !important; }
+    .nav-cat-btn, #nex2NotifBtn, #profileToggle { width: 40px !important; height: 40px !important; min-width: 40px !important; min-height: 40px !important; border-radius: 12px !important; }
+    #nex2NotifWrap { order: 2 !important; width: 40px !important; height: 40px !important; }
+    .cart-btn { order: 3 !important; min-height: 40px !important; height: 40px !important; padding: 0 10px !important; border-radius: 12px !important; }
+    #profileToggle { border-radius: 50% !important; }
+    .header-controls > :nth-last-child(1) { order: 4 !important; }
+    .search-wrapper { order: 9 !important; flex: 1 1 0% !important; min-width: 0 !important; }
+    .search-box { height: 44px !important; box-sizing: border-box; }
+    #searchBtn { min-width: 40px; min-height: 40px; }
+    #headerPointsPill { order: 10 !important; height: 44px !important; max-width: none !important; }
+    .nex2-lang-pill { order: 11 !important; height: 44px !important; min-width: 44px !important; justify-content: center; border-radius: 12px !important; }
+    header::after { content: ""; order: 8; flex: 0 0 100%; height: 0; margin-top: -8px; }
+    .nex2-top-promo-bar .nex2-top-promo-btn { min-height: 32px; }
+    .nex2-nav-btn { min-height: 40px; }
+    .mp-section-title { font-size: 20px; }
+    #nex2HomeViewRankBtn { min-height: 36px; }
+}
+/* iPhone zooms in when a text box is smaller than 16px */
+@media (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; } }
+
+/* Three payment methods fill one row */
+.pm-options, .payment-method-section .pm-options { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+
+/* Tablet: logo row, then one row of controls */
+@media (min-width: 769px) and (max-width: 1023px) {
+    header { padding-top: 10px !important; padding-bottom: 12px !important; gap: 8px; }
+    .logo .logo-icon { width: 48px; height: 48px; object-fit: contain; }
+    .header-controls { flex: 0 0 100%; flex-wrap: nowrap !important; gap: 10px; }
+    .search-wrapper { flex: 1 1 0%; min-width: 0; }
+    .cart-btn { font-size: 15px; padding: 10px 14px; min-height: 44px; }
+    .cart-btn i { font-size: 16px; }
+    .track-btn { font-size: 14px; white-space: nowrap; min-height: 44px; }
+}
+
+/* The cart already shows "Added to your cart!", so keep the pop-up off it */
+@media (min-width: 769px) { body:has(#cartOverlay.open) #toast { right: auto; left: 24px; } }
+
+/* Chat bubble says hello, then stops covering products */
+@media (min-width: 769px) {
+    .mascot-bubble { animation: np-bubble-away 240ms var(--np-ease) 6s forwards; }
+    .mascot-fab:hover .mascot-bubble, .mascot-fab:focus-visible .mascot-bubble { animation: none; }
+}
+@keyframes np-bubble-away { to { opacity: 0; visibility: hidden; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+</style>
+<meta name="theme-color" content="#121925" />
 </head>
 <body>
 
@@ -12232,22 +12372,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     </div>
 
                     </div>
-                    <!-- ===== NEX4UP 2.0 HOMEPAGE TOP-5 LEADERBOARD STRIP (Homepage Only) ===== -->
-                    <div class="nex2-home-rank-strip" id="nex2HomeRankStrip">
-                        <div class="nex2-rank-strip-head">
-                            <div>
-                                <div style="font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;">
-                                    <i class="fas fa-crown" style="color:#facc15;"></i>
-                                    <span>Climb the Ranks — Top Malaysian Gamers</span>
-                                </div>
-                                <div style="font-size:12.5px;color:#8aa1c0;">Verified buyers &amp; supporters ranked with their equipped Profile Frames</div>
-                            </div>
-                            <button type="button" class="nex2-top-promo-btn" id="nex2HomeViewRankBtn">See Full Leaderboard &rarr;</button>
-                        </div>
-                        <div class="nex2-rank-strip-grid" id="nex2HomeRankGrid">
-                            <div style="color:#6a7f9e;font-size:12.5px;padding:8px 0;">Loading verified leaderboard...</div>
-                        </div>
-                    </div>
                 </div>
 
                 <!-- LEVEL 1: MAIN CATEGORIES SECTION (e.g. Roblox, Mobile Legends, PUBG, etc.) -->
@@ -12288,6 +12412,22 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <button class="filter-btn" data-filter="hotselling">🔥 Hot Selling</button>
                 </div>
 
+                    <!-- ===== NEX4UP 2.0 HOMEPAGE TOP-5 LEADERBOARD STRIP (Homepage Only) ===== -->
+                    <div class="nex2-home-rank-strip" id="nex2HomeRankStrip">
+                        <div class="nex2-rank-strip-head">
+                            <div>
+                                <div style="font-size:16px;font-weight:800;color:#fff;display:flex;align-items:center;gap:8px;">
+                                    <i class="fas fa-crown" style="color:#facc15;"></i>
+                                    <span>Climb the Ranks — Top Malaysian Gamers</span>
+                                </div>
+                                <div style="font-size:12.5px;color:#8aa1c0;">Verified buyers &amp; supporters ranked with their equipped Profile Frames</div>
+                            </div>
+                            <button type="button" class="nex2-top-promo-btn" id="nex2HomeViewRankBtn">See Full Leaderboard &rarr;</button>
+                        </div>
+                        <div class="nex2-rank-strip-grid" id="nex2HomeRankGrid">
+                            <div style="color:#6a7f9e;font-size:12.5px;padding:8px 0;">Loading verified leaderboard...</div>
+                        </div>
+                    </div>
                 <!-- LEVEL 3: PRODUCTS LISTING & SORTING TOOLBAR -->
                 <div id="mpProductsSection">
                     <div class="mp-section-header" style="margin-bottom:12px;">
@@ -12326,7 +12466,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                         </div>
                         <div class="mp-trust-item">
                             <div class="mp-trust-icon"><i class="fas fa-shield-alt"></i></div>
-                            <div class="mp-trust-text"><strong>100% Secure Payment</strong><span>MAE, TNG, ShopeePay &amp; SociaBuzz</span></div>
+                            <div class="mp-trust-text"><strong>100% Secure Payment</strong><span>MAE, TNG &amp; ShopeePay</span></div>
                         </div>
                         <div class="mp-trust-item">
                             <div class="mp-trust-icon"><i class="fas fa-coins"></i></div>
@@ -12358,9 +12498,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                         <div class="pm-item" title="ShopeePay">
                             <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFq33crd_kI94tdFeErTUE_xbU3NBrQGCNO4JxvnMD2Q&s=10" alt="ShopeePay" loading="lazy" />
                             <span class="pm-name">ShopeePay</span>
-                        </div>
-                        <div class="pm-item" title="SociaBuzz (Instant Payment)">
-                            <span class="sbz-badge-pill" style="padding:7px 10px; font-size:12px;"><i class="fas fa-bolt"></i> SociaBuzz</span>
                         </div>
                     </div>
                     <div class="pm-secure">
@@ -12684,31 +12821,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                         <div class="stat-card" style="border-bottom: 3px solid #4caf50; background: rgba(76,175,80,0.05);"><div class="stat-number profit" id="dashNetProfit" style="font-size:24px;">RM 0.00</div><div class="stat-label">Net Profit</div></div>
                     </div>
 
-                    <div id="sociaBuzzSummaryCard" style="background:#121821; border:1px solid #2e7d32; border-radius:16px; padding:18px 20px; margin:18px 0 24px;">
-                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-                            <h3 style="margin:0; font-size:15px; color:#4caf50;"><i class="fas fa-bolt"></i> SociaBuzz Payout &amp; RM 1.50 Withdrawal Cut</h3>
-                            <span id="sbzDashOrdersBadge" class="sbz-badge-pill">0 Orders</span>
-                        </div>
-                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px;">
-                            <div style="background:#0b0e14; border:1px solid #1e2a3a; border-radius:12px; padding:12px 14px;">
-                                <div style="font-size:11px; color:#6a7f9e; text-transform:uppercase;">SociaBuzz Gross</div>
-                                <div id="sbzDashGross" style="font-size:18px; font-weight:800; color:#e8edf5; margin-top:4px;">RM 0.00</div>
-                            </div>
-                            <div style="background:#0b0e14; border:1px solid #1e2a3a; border-radius:12px; padding:12px 14px;">
-                                <div style="font-size:11px; color:#6a7f9e; text-transform:uppercase;">SociaBuzz Gateway Fee</div>
-                                <div id="sbzDashGwFee" style="font-size:18px; font-weight:800; color:#ffa726; margin-top:4px;">- RM 0.00</div>
-                            </div>
-                            <div style="background:#0b0e14; border:1px solid #1e2a3a; border-radius:12px; padding:12px 14px;">
-                                <div id="sbzDashCutLabel" style="font-size:11px; color:#6a7f9e; text-transform:uppercase;">Withdrawal Cut (RM 1.50 × 1)</div>
-                                <div id="sbzDashWithdrawalCut" style="font-size:18px; font-weight:800; color:#ff6b6b; margin-top:4px;">- RM 0.00</div>
-                            </div>
-                            <div style="background:#0b0e14; border:1px solid #2e7d32; border-radius:12px; padding:12px 14px;">
-                                <div style="font-size:11px; color:#8aa1c0; text-transform:uppercase;">Net Receivable</div>
-                                <div id="sbzDashNet" style="font-size:18px; font-weight:800; color:#4caf50; margin-top:4px;">RM 0.00</div>
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="extra-sections">
                         <div class="extra-card" id="lowStockCard">
                             <h3><i class="fas fa-exclamation-triangle" style="color:#ff6b6b;"></i> Low Stock (≤ 5)</h3>
@@ -12748,12 +12860,11 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <div class="product-toolbar" style="grid-template-columns: 1fr auto auto;">
                         <div class="toolbar-search" id="approvalSearchWrapper">
                             <i class="fas fa-receipt"></i>
-                            <input type="text" id="approvalSearchInput" placeholder="Search by Receipt Number, SociaBuzz Ref, or Order ID..." autocomplete="off" />
+                            <input type="text" id="approvalSearchInput" placeholder="Search by Receipt Number or Order ID..." autocomplete="off" />
                             <button type="button" id="approvalSearchClear" title="Clear"><i class="fas fa-times"></i></button>
                         </div>
                         <select id="approvalMethodFilter" style="background:#0b0e14; border:1px solid #2a3a52; color:#e8edf5; padding:10px 14px; border-radius:10px; font-family:'Inter',sans-serif; font-size:13px; font-weight:600; outline:none; cursor:pointer;">
                             <option value="all">All Payment Methods</option>
-                            <option value="sociabuzz">⚡ SociaBuzz</option>
                             <option value="mae">MAE</option>
                             <option value="tng">Touch 'n Go</option>
                             <option value="shopee">ShopeePay</option>
@@ -13089,9 +13200,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
             <div class="field"><label>Minimum Commission Payout (RM)</label><input type="number" id="cfgMinCommissionPayout" step="1" min="1" /></div>
             <div class="field"><label>Payment Gateway Fee (%)</label><input type="number" id="cfgGwFee" step="0.1" /></div>
             <div class="field"><label>Platform Fee (RM)</label><input type="number" id="cfgPlatformFee" step="0.01" /></div>
-            <div class="field"><label>SociaBuzz Fee (%)</label><input type="number" id="cfgSociaBuzzFee" step="0.1" /></div>
-            <div class="field"><label>SociaBuzz Withdrawal Fee (RM)</label><input type="number" id="cfgSociaBuzzWithdrawalFee" step="0.01" /></div>
-            <div class="field"><label>SociaBuzz Withdrawals Count</label><input type="number" id="cfgSociaBuzzWithdrawalsCount" step="1" min="0" /></div>
         </div>
         <button class="submit-btn" id="saveCostSettingsBtn" style="padding:8px 20px; font-size:14px;"><i class="fas fa-save"></i> Save Settings</button>
     </div>
@@ -14674,7 +14782,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     </div>
                     <div class="nex2-panel-card">
                         <div style="font-weight:800;color:#38bdf8;font-size:15px;">🛡️ 100% Account Safe</div>
-                        <div style="font-size:12.5px;color:#8aa1c0;margin-top:4px;">Official top-up workflows + Malaysian QR &amp; SociaBuzz verification.</div>
+                        <div style="font-size:12.5px;color:#8aa1c0;margin-top:4px;">Official top-up workflows + Malaysian QR payment verification.</div>
                     </div>
                     <div class="nex2-panel-card" id="nex2RevDistBars"></div>
                 </div>
@@ -14699,7 +14807,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <h3 style="margin-bottom:12px;"><i class="fas fa-rocket" style="color:#38bdf8;"></i> Platform Development Updates</h3>
                     <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;color:#cbd5e1;">
                         <div><span class="nex2-rarity-pill" style="background:rgba(56,189,248,0.2);color:#38bdf8;">v2.0</span> <strong>NEX4UP 2.0 Launch:</strong> Added 10 Collectible Profile Frames, 5 NEX Coin tiers, Verified Rankings (Overall / Robux / MLBB / PUBG), Creator Campaign Hub, Community Feed, Find Players &amp; Verified Reviews Wall.</div>
-                        <div><span class="nex2-rarity-pill" style="background:rgba(74,222,128,0.2);color:#4ade80;">v1.8</span> <strong>Instant Store &amp; Automation:</strong> Added SociaBuzz webhook auto-verification, Telegram 1-tap order actions, Refresh-Proof Receipt History, Promo Manager &amp; Central Robux Backorder Ledger.</div>
+                        <div><span class="nex2-rarity-pill" style="background:rgba(74,222,128,0.2);color:#4ade80;">v1.8</span> <strong>Instant Store &amp; Automation:</strong> Added Telegram 1-tap order actions, Refresh-Proof Receipt History, Promo Manager &amp; Central Robux Backorder Ledger.</div>
                     </div>
                 </div>
             </div>
@@ -14709,7 +14817,7 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                 <div class="nex2-hero-banner">
                     <div>
                         <h2><i class="fas fa-question-circle" style="color:#38bdf8;"></i> NEX4UP Help Centre &amp; FAQ</h2>
-                        <p>Clear answers on payment methods (MAE, Touch 'n Go, ShopeePay, SociaBuzz), delivery timing, Wallet Points, Roblox account linking &amp; Creator campaigns.</p>
+                        <p>Clear answers on payment methods (MAE, Touch 'n Go, ShopeePay), delivery timing, Wallet Points, Roblox account linking &amp; Creator campaigns.</p>
                     </div>
                     <button type="button" class="submit-btn" id="nex2FaqOpenChatBtn"><i class="fas fa-headset"></i> Live Support Chat</button>
                 </div>
@@ -15325,12 +15433,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                             <img class="pm-logo" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFq33crd_kI94tdFeErTUE_xbU3NBrQGCNO4JxvnMD2Q&s=10" alt="ShopeePay" loading="lazy" decoding="async" />
                             <span class="pm-name">ShopeePay</span>
                         </label>
-                        <label class="payment-method-option" data-method="sociabuzz">
-                            <input type="radio" name="paymentMethod" value="sociabuzz" />
-                            <span class="pm-check"><i class="fas fa-check"></i></span>
-                            <span class="pm-logo pm-logo-sbz" aria-hidden="true"><i class="fas fa-bolt"></i></span>
-                            <span class="pm-name">SociaBuzz</span>
-                        </label>
                     </div>
                     <div id="paymentMethodError" style="color:#ff6b6b; font-size:13px; margin-top:6px; min-height:18px;"></div>
                 </div>
@@ -15479,7 +15581,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                 <button type="button" class="qr-ms-btn" data-qrmethod="mae">MAE</button>
                 <button type="button" class="qr-ms-btn" data-qrmethod="tng">TNG</button>
                 <button type="button" class="qr-ms-btn" data-qrmethod="shopee">ShopeePay</button>
-                <button type="button" class="qr-ms-btn" data-qrmethod="sociabuzz"><i class="fas fa-bolt"></i> SociaBuzz</button>
             </div>
 
             <div class="qr-display" id="qrDisplay">
@@ -15515,14 +15616,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <button type="button" class="btn-upload" id="receiptUploadBtn" disabled>
                         <i class="fas fa-upload"></i> Submit Receipt
                     </button>
-                </div>
-                <div id="sociaBuzzConfirmActions" style="display:none; flex-direction:column; gap:10px; margin-top:8px;">
-                    <button type="button" class="sbz-confirm-btn" id="sociaBuzzConfirmBtn">
-                        <i class="fas fa-check-circle"></i> I Have Completed Payment on SociaBuzz
-                    </button>
-                    <p style="font-size:12px; color:#8aa1c0; text-align:center; margin:0;">
-                        No receipt upload required for SociaBuzz. Clicking above notifies Admin on Telegram immediately.
-                    </p>
                 </div>
                 <div class="receipt-success" id="receiptSuccess">
                     <i class="fas fa-check-circle"></i>
@@ -15769,7 +15862,6 @@ body:has(.cart-overlay.open) .toast { bottom: 200px !important; }
                     <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTHOYpS3G_bIUHBJNp_xKD1_7NxSF3J66qxMX1VzWrq5g&s=10" alt="MAE" loading="lazy" style="width:40px; height:28px; object-fit:contain; background:#fff; border-radius:6px; padding:3px;" />
                     <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSPQhtet5iK5zwJYL00UIrGJUvz3_NlK4y5urak093NHg&s=10" alt="TNG" loading="lazy" style="width:40px; height:28px; object-fit:contain; background:#fff; border-radius:6px; padding:3px;" />
                     <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRFq33crd_kI94tdFeErTUE_xbU3NBrQGCNO4JxvnMD2Q&s=10" alt="ShopeePay" loading="lazy" style="width:40px; height:28px; object-fit:contain; background:#fff; border-radius:6px; padding:3px;" />
-                    <span class="sbz-badge-pill"><i class="fas fa-bolt"></i> SociaBuzz</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; font-size:12px; color:#4caf50; background:rgba(76,175,80,0.08); border:1px solid rgba(76,175,80,0.25); border-radius:8px; padding:8px 12px;">
                     <i class="fas fa-check-circle" style="color:#4caf50;"></i>
@@ -22683,7 +22775,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
                     '</div>' +
                     '<div class="prb-item-actions">' +
                         '<button type="button" class="prb-upload-btn" onclick="openQRModal(\'' + safeId + '\', \'' + safeMethod + '\', ' + amt + ', true)">' +
-                            '<i class="fas fa-receipt"></i> ' + (item.method === 'sociabuzz' ? 'Pay / Confirm' : 'Upload Receipt') +
+                            '<i class="fas fa-receipt"></i> ' + 'Upload Receipt' +
                         '</button>' +
                         '<button type="button" class="prb-dismiss-btn" title="Remove from history" onclick="remove_pending_payment_session(\'' + safeId + '\')">' +
                             '<i class="fas fa-times"></i>' +
@@ -22762,6 +22854,7 @@ var promoData = (promoActive2 && discountAmount2 > 0) ? {
         }
 
         function openQRModal(orderId, method, amount, allowLater) {
+            if (method === 'sociabuzz') method = 'mae'; // SociaBuzz is no longer accepted
             if (typeof cartOverlay !== 'undefined' && cartOverlay) cartOverlay.classList.remove('open');
             if (typeof checkoutOverlay !== 'undefined' && checkoutOverlay) checkoutOverlay.classList.remove('open');
             window._receiptUploadWaitingOrActive = false;
@@ -30610,8 +30703,7 @@ function resetVariantEditor(ctx) {
             } else if (action === 'how-to-pay') {
                 append_nexbot_message(
                     '<strong>Accepted Payment Methods:</strong><br>' +
-                    '• <strong>MAE / Touch \'n Go / ShopeePay QR:</strong> Scan QR at checkout &amp; upload your receipt.<br>' +
-                    '• <strong>⚡ SociaBuzz:</strong> Pay via our SociaBuzz Tribe link, paste your Order ID in message, and click <em>I Have Completed Payment on SociaBuzz</em> — <strong>no receipt upload needed!</strong>'
+                    '• <strong>MAE / Touch \'n Go / ShopeePay QR:</strong> Scan QR at checkout &amp; upload your receipt.'
                 );
             } else if (action === 'hours') {
                 append_nexbot_message(
@@ -31586,7 +31678,7 @@ function resetVariantEditor(ctx) {
                     <h3><i class="fas fa-share-alt"></i> 4. Third-Party Sharing</h3>
                     <p>We only share information with:</p>
                     <ul>
-                        <li><strong>Payment providers</strong> (MAE, TNG, ShopeePay, SociaBuzz) — to verify your payment</li>
+                        <li><strong>Payment providers</strong> (MAE, TNG, ShopeePay) — to verify your payment</li>
                         <li><strong>Courier services</strong> (J&T, Ninja Van, etc.) — to deliver physical orders</li>
                         <li><strong>Legal authorities</strong> — if required by law</li>
                     </ul>
@@ -31702,7 +31794,7 @@ function resetVariantEditor(ctx) {
                     <p>Usually <strong>5 minutes to 2 hours during working hours (10:00 AM – 12:00 AM daily), depending on the queue</strong>. Orders placed outside working hours will be processed on the next working day.</p>
 
                     <h3><i class="fas fa-credit-card"></i> What payment methods do you accept?</h3>
-                    <p>We accept <strong>MAE (Maybank), Touch 'n Go eWallet, ShopeePay, and SociaBuzz</strong>. For QR wallets, scan the QR code at checkout and upload your receipt; for <strong>SociaBuzz</strong>, pay via the SociaBuzz link at checkout and click confirm (no receipt upload required).</p>
+                    <p>We accept <strong>MAE (Maybank), Touch 'n Go eWallet, and ShopeePay</strong>. Scan the QR code at checkout and upload your receipt.</p>
 
                     <h3><i class="fas fa-user-plus"></i> Do I need an account to order?</h3>
                     <p>Yes. Registering lets you <strong>track your orders, earn loyalty points, and checkout faster</strong> next time. It only takes 30 seconds.</p>
@@ -35469,7 +35561,7 @@ window.renderNexVipBanner = function (pts) {
     };
 
     var NEX2_FALLBACK_FAQS = [
-        { faqId: 'faq-pay', category: 'Orders & Payments', question: 'What payment methods are accepted on NEX4UP?', answer: 'We accept MAE (Maybank QR), Touch \'n Go eWallet (TNG), ShopeePay, and SociaBuzz. Orders paid via MAE/TNG/ShopeePay can upload their receipt inside Checkout or My Orders.', highlighted: true },
+        { faqId: 'faq-pay', category: 'Orders & Payments', question: 'What payment methods are accepted on NEX4UP?', answer: 'We accept MAE (Maybank QR), Touch \'n Go eWallet (TNG), and ShopeePay. Upload your receipt inside Checkout or My Orders.', highlighted: true },
         { faqId: 'faq-deliv', category: 'General', question: 'How fast are Robux and game top-ups delivered?', answer: 'Digital orders and Robux are delivered in 5 minutes to 2 hours during operating hours (10:00 AM – 12:00 AM MYT), depending on the queue. Track live status anytime in My Orders or Track Order.', highlighted: true },
         { faqId: 'faq-rbx', category: 'Roblox & Gaming Accounts', question: 'How do I link or recover my Roblox username?', answer: 'Open My Account -> Gaming Accounts. Enter your Roblox username and click Verify Roblox, or click any past Roblox username automatically recovered from your order history.', highlighted: false },
         { faqId: 'faq-pts', category: 'Wallet Points & Cashback', question: 'How do NEX Wallet Points work?', answer: 'Earn +1 Wallet Point per RM 1 spent on verified orders plus +5 bonus Points per verified product review. Every 100 NEX Points equals RM 1.00 discount or unlocks exclusive Profile Frames.', highlighted: true },
@@ -40396,5 +40488,27 @@ window.NexMarketingStudio = (function () {
 })();
 
     </script>
+<script>
+/* NEX4UP POLISH: names for icon buttons, and keyboard use for clickable cards */
+(function () {
+    var NAMES = { searchBtn: 'Search', prevPage: 'Previous page', nextPage: 'Next page', cartToggle: 'Open cart', navCatBtn: 'Categories', profileToggle: 'My account', nex2NotifBtn: 'Notifications' };
+    var CARDS = '.mp-category-card, .mp-genre-card';
+    function setName(el, name) { if (el && !el.getAttribute('aria-label')) el.setAttribute('aria-label', name); }
+    function run() {
+        Object.keys(NAMES).forEach(function (id) { setName(document.getElementById(id), NAMES[id]); });
+        document.querySelectorAll('.qty-btn').forEach(function (b) { setName(b, /minus/.test(b.className) ? 'Less' : 'More'); });
+        document.querySelectorAll('.qty-input').forEach(function (i) { setName(i, 'Quantity'); });
+        document.querySelectorAll('.wishlist-btn').forEach(function (b) { setName(b, 'Add to or remove from wishlist'); });
+        document.querySelectorAll(CARDS).forEach(function (c) { if (!c.hasAttribute('tabindex')) { c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button'); } });
+    }
+    document.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(CARDS)) { e.preventDefault(); e.target.click(); }
+    });
+    var queued = false;
+    function queue() { if (!queued) { queued = true; setTimeout(function () { queued = false; run(); }, 250); } }
+    run();
+    new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
