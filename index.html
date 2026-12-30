@@ -16218,6 +16218,32 @@ window.NexAsyncBtn = (function() {
                         }
                     }
 
+                    // Roblox username check runs on Supabase. GAS is only the backup if Supabase does not answer.
+                    if (prop === 'lookupRobloxUser') {
+                        var rbxStop = new AbortController();
+                        var rbxTimer = setTimeout(function () { rbxStop.abort(); }, 9000);
+                        fetch('https://sgmyphflffpeqjmivfwq.supabase.co/functions/v1/roblox-lookup', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: String(args[0] || '') }),
+                            signal: rbxStop.signal
+                        }).then(function (res) {
+                            if (!res.ok) throw new Error('HTTP ' + res.status);
+                            return res.json();
+                        }).then(function (data) {
+                            clearTimeout(rbxTimer);
+                            if (!data || data.success !== true) throw new Error('no answer');
+                            return { data: data };
+                        }).catch(function () { clearTimeout(rbxTimer); return null; }).then(function (answer) {
+                            if (!answer) { sendToGas(); return; }
+                            if (activeBtn) window.NexAsyncBtn.setSuccess(activeBtn, 'Done');
+                            if (success) success(answer.data);
+                        });
+                        return;
+                    }
+                    sendToGas();
+
+                    function sendToGas() {
                     var formData = new URLSearchParams();
                     formData.append('action', prop);
                     formData.append('payload', JSON.stringify(args));
@@ -16309,6 +16335,7 @@ window.NexAsyncBtn = (function() {
                             if (failure) failure(new Error(friendlyMsg));
                         });
                     })();
+                    }
                 };
             }
         });
