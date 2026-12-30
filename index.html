@@ -12069,6 +12069,15 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
 /* The cart already shows "Added to your cart!", so keep the pop-up off it */
 @media (min-width: 769px) { body:has(#cartOverlay.open) #toast { right: auto; left: 24px; } }
 
+/* Selected buttons were blue text on blue: dark text is readable */
+.nex2-pill-btn.active { color: #0b0e14 !important; }
+.nex2-pill-btn { min-height: 40px; }
+.mp-genre-parent-tag, .pm-secure { color: var(--np-muted) !important; }
+@media (max-width: 768px) {
+    #nex2ReviewsSection .nex2-hero-banner > div:last-child { text-align: left !important; }
+    .chat-status-pill { white-space: nowrap; font-size: 11px; }
+}
+
 /* Chat bubble says hello, then stops covering products */
 @media (min-width: 769px) {
     .mascot-bubble { animation: np-bubble-away 240ms var(--np-ease) 6s forwards; }
@@ -14700,7 +14709,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
                                 </div>
                             </div>
                             <div class="field" style="margin-bottom:10px;">
-                                <textarea id="nex2PostContent" rows="2" maxlength="800" placeholder="Drop your Roblox clip update, look-for-group (LFG) invite, or recent NEX4UP loot..."></textarea>
+                                <textarea id="nex2PostContent" rows="3" maxlength="800" placeholder="Share a clip, find teammates, or show your loot…" aria-label="Your post"></textarea>
                             </div>
                             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
                                 <span id="nex2PostImgStatus" style="font-size:12px;color:#8aa1c0;"></span>
@@ -14823,7 +14832,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
                 </div>
 
                 <div class="nex2-faq-controls">
-                    <input type="text" id="nex2FaqSearchInput" placeholder="Search FAQ questions (e.g. Robux, receipt, MAE, Wallet Points, frame)..." style="flex:1;min-width:240px;" />
+                    <input type="text" id="nex2FaqSearchInput" placeholder="Search questions…" aria-label="Search questions" style="flex:1;min-width:240px;" />
                 </div>
 
                 <div class="nex2-pills-bar" id="nex2FaqCategoryPills">
@@ -15078,7 +15087,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
             </div>
             <p class="sub">Enter your <strong>Order ID</strong> (e.g. ORD-20261118-1234) or <strong>Email</strong> to check live status &amp; upload receipts.</p>
             <div class="track-form">
-                <input type="text" id="trackEmail" placeholder="ORD-20261118-1234 or you@example.com" required />
+                <input type="text" id="trackEmail" placeholder="Order ID or email" aria-label="Order ID or email" required />
                 <button id="trackSubmit"><i class="fas fa-search"></i> Find</button>
             </div>
             <div class="track-results" id="trackResults"></div>
@@ -15772,7 +15781,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
                     <i class="fas fa-image"></i>
                 </button>
                 <input type="file" id="chatImageInput" accept="image/*" style="display:none;" />
-                <textarea id="chatInput" placeholder="Ask NexBot or message Support..." rows="1"></textarea>
+                <textarea id="chatInput" placeholder="Type a message…" aria-label="Message" rows="1"></textarea>
                 <button type="button" class="chat-send-btn" id="chatSendBtn" title="Send">
                     <i class="fas fa-paper-plane"></i>
                 </button>
@@ -34921,6 +34930,11 @@ window.renderNexVipBanner = function (pts) {
         document.querySelectorAll('.nex2-nav-btn, .nex2-mobile-nav-item').forEach(function(btn) {
             btn.classList.toggle('active', btn.getAttribute('data-nex2-tab') === tabName);
         });
+        // Keep the selected tab in view when the menu scrolls sideways
+        var navTab = document.querySelector('.nex2-nav-btn.active'), navBar = document.getElementById('nex2PrimaryNav');
+        if (navTab && navBar && navBar.scrollWidth > navBar.clientWidth) {
+            navBar.scrollTo({ left: navBar.scrollLeft + navTab.getBoundingClientRect().left - navBar.getBoundingClientRect().left - (navBar.clientWidth - navTab.offsetWidth) / 2, behavior: 'smooth' });
+        }
     };
 
     function switch_nex2_tab(tabName) {
