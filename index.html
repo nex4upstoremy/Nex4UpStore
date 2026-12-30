@@ -14943,7 +14943,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
                 <h2><i class="fas fa-sign-in-alt"></i> Login</h2>
                 <button class="close-auth" id="loginClose"><i class="fas fa-times"></i></button>
             </div>
-            <p class="sub">Welcome back! Log in or verify via Google Email Code (1 account per customer).</p>
+            <p class="sub">Welcome back! Log in to your account.</p>
 
             <button type="button" class="nex2-google-auth-btn" id="nex2OpenGoogleLoginBtn">
                 <i class="fab fa-google" style="color:#4285F4;font-size:16px;"></i>
@@ -31696,6 +31696,7 @@ function resetVariantEditor(ctx) {
                         <li><strong>Game account details</strong> — Roblox username, ML User ID, PUBG ID, etc. (only what is needed to deliver your order)</li>
                         <li><strong>Shipping details</strong> — address, city, state, postcode (only for physical products)</li>
                         <li><strong>Payment receipts</strong> — uploaded screenshots for verification</li>
+                        <li><strong>Google login (optional)</strong> — if you choose "Continue with Google", Google shares your name, email address and profile picture with us. We use them only to create your account and log you in. We never see your Google password, and we do not get access to your Gmail, Drive or contacts.</li>
                         <li><strong>Order history</strong> — for customer support and analytics</li>
                     </ul>
 
@@ -31709,7 +31710,7 @@ function resetVariantEditor(ctx) {
                     </ul>
 
                     <h3><i class="fas fa-database"></i> 3. Data Storage & Security</h3>
-                    <p>Your data is stored securely on <strong>Google Sheets</strong> with restricted access. Passwords are hashed using industry-standard encryption. We do not sell, rent, or trade your personal information to third parties.</p>
+                    <p>Your data is stored on <strong>Supabase</strong> and <strong>Google Sheets</strong>, which we use to run the shop. We do not sell, rent, or trade your personal information to third parties.</p>
 
                     <h3><i class="fas fa-share-alt"></i> 4. Third-Party Sharing</h3>
                     <p>We only share information with:</p>
@@ -40771,6 +40772,121 @@ window.NexMarketingStudio = (function () {
         }, true);
     }
     try { start(); } catch (err) { console.warn('Motion skipped:', err); }
+})();
+</script>
+<style id="nex4up-google-css">
+.np-google { display: flex; justify-content: center; min-height: 44px; margin: 4px 0 6px; color-scheme: light; }
+.np-google-msg { min-height: 0; margin: 4px 0; text-align: center; font-size: 13px; color: #f7d875; }
+.np-google-msg.bad { color: #ff9b9b; }
+.np-google-code { display: block; width: 100%; min-height: 40px; border: 0; background: none; color: #56b9e9; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+</style>
+<script id="nex4up-google">
+/* NEX4UP: real Google sign-in. Supabase checks Google's token; GAS creates new accounts. */
+(function () {
+    'use strict';
+    var CLIENT_ID = '116888959030-ph38fv50q9jteg8e3ccthdf831j91806.apps.googleusercontent.com';
+    var CHECK_URL = 'https://sgmyphflffpeqjmivfwq.supabase.co/functions/v1/google-login';
+    if (!/\.apps\.googleusercontent\.com$/.test(CLIENT_ID)) return;
+    var spots = [], loading = null, busy = false;
+
+    function say(text, bad) {
+        spots.forEach(function (s) { s.msg.textContent = text || ''; s.msg.className = 'np-google-msg' + (bad ? ' bad' : ''); });
+    }
+    function setup(btnId) {
+        var old = document.getElementById(btnId);
+        if (!old) return;
+        var box = document.createElement('div'), msg = document.createElement('div');
+        box.className = 'np-google';
+        msg.className = 'np-google-msg';
+        msg.setAttribute('role', 'status');
+        old.parentNode.insertBefore(box, old);
+        old.parentNode.insertBefore(msg, old);
+        spots.push({ box: box, msg: msg, old: old });
+    }
+    function loadGoogle() {
+        if (loading) return loading;
+        loading = new Promise(function (ok, fail) {
+            var s = document.createElement('script');
+            s.src = 'https://accounts.google.com/gsi/client';
+            s.async = true;
+            s.onload = function () { window.google && google.accounts && google.accounts.id ? ok() : fail(); };
+            s.onerror = fail;
+            document.head.appendChild(s);
+        }).then(function () {
+            google.accounts.id.initialize({ client_id: CLIENT_ID, callback: signedIn, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true });
+        });
+        loading.catch(function () { loading = null; });
+        return loading;
+    }
+    function show() {
+        loadGoogle().then(function () {
+            spots.forEach(function (s) {
+                if (s.done || !s.box.offsetWidth) return;
+                s.done = true;
+                google.accounts.id.renderButton(s.box, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: Math.min(360, Math.max(220, s.box.offsetWidth)) });
+                s.old.className = 'np-google-code';
+                s.old.textContent = 'Use an email code instead';
+            });
+        }, function () { /* Google is blocked here (for example inside TikTok). The email code button stays. */ });
+    }
+    function finish(r, isNew) {
+        busy = false;
+        say('');
+        customer = r.customer;
+        try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+        if (window.NexSbAuth && window.NexSbAuth.isEnabled()) {
+            var tok = r.customer.chatToken || r.chatToken;
+            if (tok) window.NexSbAuth.markAllBootstrapsSeeded(r.customer.email, tok, r.state || null);
+        }
+        loginOverlay.classList.remove('open');
+        registerOverlay.classList.remove('open');
+        updateProfileDropdown();
+        loadWishlistIds();
+        renderPaginatedGrid();
+        if (typeof loadNex4Up2Bootstrap === 'function') loadNex4Up2Bootstrap();
+        if (window.NexSbChat) setTimeout(function () { window.NexSbChat.primeLoggedInSession(); }, 1000);
+        showToast((isNew ? 'Welcome to NEX4UP, ' : 'Welcome back, ') + (customer.name || customer.email) + '!');
+        if (cart.length > 0) setTimeout(function () { checkoutBtn.click(); }, 400);
+    }
+    function throughGas(credential, background) {
+        var ref = typeof referralCodeFromUrl === 'string' ? referralCodeFromUrl : '';
+        google.script.run.withSuccessHandler(function (r) {
+            if (background) {
+                if (r && r.success && r.customer && r.customer.sessionToken && customer && String(customer.email).toLowerCase() === String(r.customer.email).toLowerCase()) {
+                    customer.sessionToken = r.customer.sessionToken;
+                    try { localStorage.setItem('nex4up_customer', JSON.stringify(customer)); } catch (_) {}
+                }
+                return;
+            }
+            if (r && r.success && r.customer) { finish(r, r.isExisting === false); return; }
+            busy = false;
+            say((r && r.message) || 'Google sign-in did not work. Please try again.', true);
+        }).withFailureHandler(function () {
+            if (background) return;
+            busy = false;
+            say('Google sign-in did not work. Please try again.', true);
+        }).loginWithGoogle(credential, ref);
+    }
+    function signedIn(answer) {
+        if (busy || !answer || !answer.credential) return;
+        busy = true;
+        say('Signing you in…');
+        fetch(CHECK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: answer.credential }) })
+            .then(function (res) { return res.json(); })
+            .catch(function () { return null; })
+            .then(function (r) {
+                if (r && r.success && r.customer) { finish(r, false); throughGas(answer.credential, true); return; }
+                if (r && (r.error === 'bad_google_token' || r.error === 'use_email_code')) { busy = false; say(r.message, true); return; }
+                say(r && r.isNew ? 'Creating your account…' : 'Signing you in…');
+                throughGas(answer.credential, false);
+            });
+    }
+    setup('nex2OpenGoogleLoginBtn');
+    setup('nex2OpenGoogleRegBtn');
+    ['loginOverlay', 'registerOverlay'].forEach(function (id) {
+        var o = document.getElementById(id);
+        if (o) new MutationObserver(function () { if (o.classList.contains('open')) { say(''); show(); } }).observe(o, { attributes: true, attributeFilter: ['class'] });
+    });
 })();
 </script>
 </body>
