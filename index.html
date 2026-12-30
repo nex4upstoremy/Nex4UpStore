@@ -40510,5 +40510,227 @@ window.NexMarketingStudio = (function () {
     new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+<style id="nex4up-motion-css">
+/* NEX4UP MOTION: plays once, uses no library, and stays off for people who turn off animations */
+#npReviews { display: flex; align-items: center; gap: 20px; margin: 8px 0 28px; padding: 18px 22px; border: 1px solid #2e425f; border-radius: 20px; background: linear-gradient(135deg, #16202f, #101722); }
+#npReviews[hidden] { display: none; }
+#npReviews .np-score { min-width: 2.1ch; font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: -0.03em; color: #f7d875; font-variant-numeric: tabular-nums; }
+#npReviews .np-text { flex: 1; min-width: 0; }
+#npReviews .np-count { margin-top: 4px; font-size: 14px; font-weight: 700; color: #dbe7f5; font-variant-numeric: tabular-nums; }
+#npReviews button { min-height: 44px; padding: 0 18px; border: 1px solid #2e425f; border-radius: 999px; background: transparent; color: #f2f4f8; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.np-stars { position: relative; display: inline-block; font-size: 20px; line-height: 1; letter-spacing: 2px; color: #33445e; }
+.np-stars i { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; font-style: normal; color: #f7d875; }
+#totalCategories, #totalGenresCount, #totalGames, #nex2RevAvgScore, #nex2RevTotalCount, #avgRating { font-variant-numeric: tabular-nums; }
+@media (hover: hover) and (pointer: fine) { #npReviews button:hover { border-color: #f7d875; } }
+@media (max-width: 560px) {
+    #npReviews { gap: 12px; padding: 16px; }
+    #npReviews .np-score { font-size: 38px; }
+    #npReviews .np-stars { font-size: 17px; }
+    #npReviews .np-count { font-size: 13px; }
+    #npReviews button { padding: 0 14px; font-size: 13px; }
+}
+.np-bit { position: fixed; z-index: 100000; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; }
+</style>
+<script id="nex4up-motion">
+(function () {
+    'use strict';
+    var EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var canMove = !!(Element.prototype.animate && window.IntersectionObserver);
+    function moving() { return canMove && !calm.matches && !document.hidden; }
+    function $(id) { return document.getElementById(id); }
+    function onScreen(el, extra) {
+        var r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight + (extra || 0);
+    }
+
+    /* ---- Numbers that grow. The shop's own text always wins and is always the final text. ---- */
+    var NUM = /\d[\d,]*(?:\.\d+)?/;
+    function numberIn(text) { var m = String(text).match(NUM); return m ? parseFloat(m[0].replace(/,/g, '')) : NaN; }
+    function grow(el, finalText, from) {
+        var m = finalText.match(NUM), to = numberIn(finalText);
+        if (!m || !(to > 0)) return;
+        var places = (m[0].split('.')[1] || '').length, commas = m[0].indexOf(',') !== -1;
+        var run = (el._npRun || 0) + 1, start = null, time = to < 10 ? 900 : 1200;
+        el._npRun = run;
+        function write(t) { el._npOwn = t; el.textContent = t; }
+        function step(now) {
+            if (el._npRun !== run) return;
+            if (start === null) start = now;
+            var p = Math.min(1, (now - start) / time);
+            if (p >= 1) { write(finalText); return; }
+            var v = from + (to - from) * (1 - Math.pow(1 - p, 4));
+            var s = commas ? Number(v.toFixed(places)).toLocaleString('en-MY', { minimumFractionDigits: places, maximumFractionDigits: places }) : v.toFixed(places);
+            write(finalText.replace(NUM, s));
+            requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+        setTimeout(function () { if (el._npRun === run && el.textContent !== finalText) { el._npRun++; write(finalText); } }, time + 600);
+    }
+    var seenNumbers = canMove ? new IntersectionObserver(function (list) {
+        list.forEach(function (e) {
+            if (!e.isIntersecting) return;
+            var el = e.target;
+            seenNumbers.unobserve(el);
+            if (el._npWait) { el._npWait = false; if (moving()) grow(el, el.textContent, 0); }
+        });
+    }, { threshold: 0.4 }) : null;
+    function watchNumber(el) {
+        if (!el || el._npWatched || !canMove) return;
+        el._npWatched = true;
+        el._npValue = NaN;
+        function changed() {
+            var text = el.textContent;
+            if (text === el._npOwn) return;
+            el._npOwn = null;
+            el._npRun = (el._npRun || 0) + 1;
+            var value = numberIn(text), before = el._npValue;
+            if (!(value > 0) || value === before) return;
+            el._npValue = value;
+            if (!moving()) return;
+            if (before > 0 && onScreen(el)) { grow(el, text, before); return; }
+            el._npWait = true;
+            seenNumbers.observe(el);
+        }
+        new MutationObserver(changed).observe(el, { childList: true, characterData: true, subtree: true });
+        changed();
+    }
+
+    /* ---- Cards slide in the first time each one is seen ---- */
+    var CARDS = '.mp-category-card, .mp-genre-card, .game-card, .nex2-rank-mini-card, #nex2ReviewsWallGrid > .nex2-panel-card, #nex2RevTrustCards > .nex2-panel-card, #reviewList > *, #npReviews';
+    var done = Object.create(null), batch = 0, batchAt = 0;
+    function key(el) { return el.className.split(' ')[0] + '|' + (el.id || el.getAttribute('data-id') || el.textContent.trim().slice(0, 70)); }
+    function slideIn(el) {
+        var k = key(el);
+        if (done[k]) return;
+        done[k] = 1;
+        if (!moving()) return;
+        var now = performance.now();
+        if (now - batchAt > 120) batch = 0;
+        batchAt = now;
+        el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 420, delay: Math.min(batch++, 8) * 45, easing: EASE, fill: 'backwards' });
+        if (el.classList.contains('nex2-rank-mini-card')) {
+            el.querySelectorAll('div').forEach(function (d) { if (!d.children.length && /^RM\s*\d/.test(d.textContent.trim())) grow(d, d.textContent, 0); });
+        }
+        if (el.querySelector('#nex2RevDistBars') || el.id === 'nex2RevDistBars') growBars();
+    }
+    var seenCards = canMove ? new IntersectionObserver(function (list) {
+        list.forEach(function (e) { if (e.isIntersecting) { seenCards.unobserve(e.target); slideIn(e.target); } });
+    }, { rootMargin: '0px 0px 30px 0px' }) : null;
+    function takeCard(el) {
+        if (!canMove || el._npCard) return;
+        el._npCard = true;
+        if (onScreen(el, 30)) slideIn(el); else if (!done[key(el)]) seenCards.observe(el);
+    }
+
+    /* ---- Review bars grow from the left ---- */
+    function growBars() {
+        var box = $('nex2RevDistBars');
+        if (!box || !moving()) return;
+        box.querySelectorAll('div[style*="width:"] ').forEach(function (bar) {
+            if (!/height:\s*100%/.test(bar.getAttribute('style') || '')) return;
+            bar.style.transformOrigin = 'left center';
+            bar.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 900, delay: 200, easing: EASE, fill: 'backwards' });
+        });
+    }
+
+    /* ---- Homepage review band, copied from the real Reviews page numbers ---- */
+    function buildBand() {
+        var before = $('nex2HomeRankStrip');
+        if (!before || $('npReviews')) return;
+        var band = document.createElement('section');
+        band.id = 'npReviews';
+        band.hidden = true;
+        band.setAttribute('aria-label', 'Customer reviews');
+        band.innerHTML = '<div class="np-score" id="npScore"></div><div class="np-text"><span class="np-stars" aria-hidden="true">★★★★★<i id="npStarFill">★★★★★</i></span><div class="np-count" id="npCount"></div></div><button type="button">Read reviews</button>';
+        band.querySelector('button').addEventListener('click', function () {
+            var tab = Array.prototype.filter.call(document.querySelectorAll('.nex2-nav-btn'), function (b) { return b.querySelector('.fa-star'); })[0];
+            if (tab) { tab.click(); window.scrollTo(0, 0); }
+        });
+        before.parentNode.insertBefore(band, before);
+        watchNumber($('npScore'));
+        watchNumber($('npCount'));
+    }
+    var bandStarsDone = false;
+    function fillBand() {
+        var band = $('npReviews'), avg = $('nex2RevAvgScore'), cnt = $('nex2RevTotalCount'), home = $('nex2HomeRankStrip');
+        if (!band || !avg || !cnt) return;
+        var scoreText = avg._npOwn !== null && avg._npOwn !== undefined && avg._npValue > 0 ? avg._npValue : numberIn(avg.textContent);
+        var count = cnt._npValue > 0 ? cnt._npValue : numberIn(cnt.textContent);
+        if (!(scoreText > 0) || !(count > 0)) return;
+        var hide = !!(home && home.style.display === 'none');
+        if (band.hidden !== hide) band.hidden = hide;
+        if (band._npFor === scoreText + '|' + count) return;
+        band._npFor = scoreText + '|' + count;
+        $('npScore').textContent = scoreText.toFixed(1);
+        $('npCount').textContent = count + (count === 1 ? ' verified customer review' : ' verified customer reviews');
+        $('npStarFill').style.width = Math.max(0, Math.min(100, scoreText / 5 * 100)) + '%';
+        if (!bandStarsDone && canMove) {
+            bandStarsDone = true;
+            new IntersectionObserver(function (l, o) {
+                if (!l[0].isIntersecting) return;
+                o.disconnect();
+                if (moving()) $('npStarFill').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1100, delay: 150, easing: EASE, fill: 'backwards' });
+            }, { threshold: 0.5 }).observe(band);
+        }
+    }
+
+    /* ---- Small celebration when a receipt is submitted ---- */
+    function celebrate(box) {
+        if (!moving()) return;
+        var r = box.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + 24, colours = ['#f7d875', '#56b9e9', '#4ade80', '#ff842b'];
+        for (var i = 0; i < 26; i++) {
+            var bit = document.createElement('div');
+            bit.className = 'np-bit';
+            bit.style.cssText = 'left:' + x + 'px;top:' + y + 'px;background:' + colours[i % 4];
+            document.body.appendChild(bit);
+            var a = Math.PI * (1.1 + 0.8 * Math.random()), d = 90 + Math.random() * 130, dx = Math.cos(a) * d, dy = Math.sin(a) * d, spin = Math.random() * 720 - 360;
+            var move = bit.animate([
+                { transform: 'translate(-50%,-50%)', opacity: 1 },
+                { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + spin / 2 + 'deg)', opacity: 1, offset: 0.4, easing: 'cubic-bezier(0.33, 0, 0.67, 1)' },
+                { transform: 'translate(' + dx * 1.25 + 'px,' + (dy + 230) + 'px) rotate(' + spin + 'deg)', opacity: 0 }
+            ], { duration: 1300 + Math.random() * 500, easing: EASE });
+            move.onfinish = move.oncancel = (function (b) { return function () { b.remove(); }; })(bit);
+        }
+    }
+
+    function start() {
+        buildBand();
+        ['totalCategories', 'totalGenresCount', 'totalGames', 'nex2RevAvgScore', 'nex2RevTotalCount', 'avgRating'].forEach(function (id) { watchNumber($(id)); });
+        document.querySelectorAll(CARDS).forEach(takeCard);
+        fillBand();
+        new MutationObserver(function (list) {
+            var check = false;
+            list.forEach(function (m) {
+                m.addedNodes.forEach(function (n) {
+                    if (n.nodeType !== 1) return;
+                    if (n.matches(CARDS)) takeCard(n);
+                    if (n.firstElementChild) n.querySelectorAll(CARDS).forEach(takeCard);
+                });
+                if (m.target.id === 'nex2RevDistBars' || m.target.id === 'nex2RevTotalCount' || m.target.id === 'nex2RevAvgScore') check = true;
+            });
+            if (check) fillBand();
+        }).observe(document.body, { childList: true, subtree: true });
+        var strip = $('nex2HomeRankStrip');
+        if (strip) new MutationObserver(fillBand).observe(strip, { attributes: true, attributeFilter: ['style'] });
+        var ok = $('receiptSuccess'), shown = false;
+        if (ok) new MutationObserver(function () {
+            var now = ok.style.display === 'block';
+            if (now && !shown) requestAnimationFrame(function () { celebrate(ok); });
+            shown = now;
+        }).observe(ok, { attributes: true, attributeFilter: ['style'] });
+        var title = document.querySelector('#nexHeroMainCard h1');
+        if (title) new MutationObserver(function () {
+            if (moving() && onScreen(title)) title.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: EASE });
+        }).observe(title, { childList: true });
+        document.addEventListener('click', function (e) {
+            var heart = e.target.closest && e.target.closest('.wishlist-btn');
+            if (heart && moving()) heart.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.28)' }, { transform: 'scale(1)' }], { duration: 320, easing: EASE });
+        }, true);
+    }
+    try { start(); } catch (err) { console.warn('Motion skipped:', err); }
+})();
+</script>
 </body>
 </html>
