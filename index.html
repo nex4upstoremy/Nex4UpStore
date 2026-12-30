@@ -14781,6 +14781,7 @@ button, .game-card, .mp-category-card, .mp-genre-card, .payment-method-option { 
                     <div style="text-align:right;">
                         <div style="font-size:34px;font-weight:900;color:#f7d875;" id="nex2RevAvgScore">5.0 ★</div>
                         <div style="font-size:12.5px;color:#8aa1c0;" id="nex2RevTotalCount">Verified Reviews</div>
+                        <div class="np-orders-line" id="npOrdersPage" hidden></div>
                     </div>
                 </div>
 
@@ -40553,23 +40554,31 @@ window.NexMarketingStudio = (function () {
 })();
 </script>
 <style id="nex4up-motion-css">
-/* NEX4UP MOTION: plays once, uses no library, and stays off for people who turn off animations */
+/* NEX4UP MOTION: plays again after a tab change, uses no library, and stays off for people who turn off animations */
 #npReviews { display: flex; align-items: center; gap: 20px; margin: 8px 0 28px; padding: 18px 22px; border: 1px solid #2e425f; border-radius: 20px; background: linear-gradient(135deg, #16202f, #101722); }
 #npReviews[hidden] { display: none; }
 #npReviews .np-score { min-width: 2.1ch; font-size: 46px; font-weight: 900; line-height: 1; letter-spacing: -0.03em; color: #f7d875; font-variant-numeric: tabular-nums; }
 #npReviews .np-text { flex: 1; min-width: 0; }
 #npReviews .np-count { margin-top: 4px; font-size: 14px; font-weight: 700; color: #dbe7f5; font-variant-numeric: tabular-nums; }
+#npReviews .np-orders { padding: 0 24px; border-left: 1px solid #2e425f; text-align: center; }
+#npReviews .np-orders[hidden], .np-orders-line[hidden] { display: none; }
+#npReviews .np-orders b { display: block; font-size: 34px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; color: #56b9e9; font-variant-numeric: tabular-nums; }
+#npReviews .np-orders span { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: #dbe7f5; }
+.np-orders-line { margin-top: 6px; font-size: 14px; font-weight: 800; color: #56b9e9; font-variant-numeric: tabular-nums; }
 #npReviews button { min-height: 44px; padding: 0 18px; border: 1px solid #2e425f; border-radius: 999px; background: transparent; color: #f2f4f8; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .np-stars { position: relative; display: inline-block; font-size: 20px; line-height: 1; letter-spacing: 2px; color: #33445e; }
 .np-stars i { position: absolute; inset: 0 auto 0 0; overflow: hidden; white-space: nowrap; font-style: normal; color: #f7d875; }
 #totalCategories, #totalGenresCount, #totalGames, #nex2RevAvgScore, #nex2RevTotalCount, #avgRating { font-variant-numeric: tabular-nums; }
 @media (hover: hover) and (pointer: fine) { #npReviews button:hover { border-color: #f7d875; } }
 @media (max-width: 560px) {
-    #npReviews { gap: 12px; padding: 16px; }
+    #npReviews { flex-wrap: wrap; gap: 14px 12px; padding: 16px; }
+    #npReviews .np-orders { padding: 0 0 0 14px; }
+    #npReviews .np-orders b { font-size: 28px; }
+    #npReviews .np-orders span { font-size: 12px; }
     #npReviews .np-score { font-size: 38px; }
     #npReviews .np-stars { font-size: 17px; }
     #npReviews .np-count { font-size: 13px; }
-    #npReviews button { padding: 0 14px; font-size: 13px; }
+    #npReviews button { flex: 1 0 100%; padding: 0 14px; font-size: 13px; }
 }
 .np-bit { position: fixed; z-index: 100000; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; }
 </style>
@@ -40595,6 +40604,7 @@ window.NexMarketingStudio = (function () {
         var places = (m[0].split('.')[1] || '').length, commas = m[0].indexOf(',') !== -1;
         var run = (el._npRun || 0) + 1, start = null, time = to < 10 ? 900 : 1200;
         el._npRun = run;
+        el._npGoal = finalText;
         function write(t) { el._npOwn = t; el.textContent = t; }
         function step(now) {
             if (el._npRun !== run) return;
@@ -40609,17 +40619,20 @@ window.NexMarketingStudio = (function () {
         requestAnimationFrame(step);
         setTimeout(function () { if (el._npRun === run && el.textContent !== finalText) { el._npRun++; write(finalText); } }, time + 600);
     }
+    function realText(el) { return el._npGoal && el.textContent === el._npOwn ? el._npGoal : el.textContent; }
+    var numbers = [];
     var seenNumbers = canMove ? new IntersectionObserver(function (list) {
         list.forEach(function (e) {
             if (!e.isIntersecting) return;
             var el = e.target;
             seenNumbers.unobserve(el);
-            if (el._npWait) { el._npWait = false; if (moving()) grow(el, el.textContent, 0); }
+            if (el._npWait) { el._npWait = false; if (moving()) grow(el, realText(el), 0); }
         });
     }, { threshold: 0.4 }) : null;
     function watchNumber(el) {
         if (!el || el._npWatched || !canMove) return;
         el._npWatched = true;
+        numbers.push(el);
         el._npValue = NaN;
         function changed() {
             var text = el.textContent;
@@ -40653,7 +40666,7 @@ window.NexMarketingStudio = (function () {
         el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }],
             { duration: 420, delay: Math.min(batch++, 8) * 45, easing: EASE, fill: 'backwards' });
         if (el.classList.contains('nex2-rank-mini-card')) {
-            el.querySelectorAll('div').forEach(function (d) { if (!d.children.length && /^RM\s*\d/.test(d.textContent.trim())) grow(d, d.textContent, 0); });
+            el.querySelectorAll('div').forEach(function (d) { if (!d.children.length && /^RM\s*\d/.test(d.textContent.trim())) grow(d, realText(d), 0); });
         }
         if (el.querySelector('#nex2RevDistBars') || el.id === 'nex2RevDistBars') growBars();
     }
@@ -40685,7 +40698,7 @@ window.NexMarketingStudio = (function () {
         band.id = 'npReviews';
         band.hidden = true;
         band.setAttribute('aria-label', 'Customer reviews');
-        band.innerHTML = '<div class="np-score" id="npScore"></div><div class="np-text"><span class="np-stars" aria-hidden="true">★★★★★<i id="npStarFill">★★★★★</i></span><div class="np-count" id="npCount"></div></div><button type="button">Read reviews</button>';
+        band.innerHTML = '<div class="np-score" id="npScore"></div><div class="np-text"><span class="np-stars" aria-hidden="true">★★★★★<i id="npStarFill">★★★★★</i></span><div class="np-count" id="npCount"></div></div><div class="np-orders" id="npOrders" hidden><b id="npOrdersNum"></b><span id="npOrdersWord"></span></div><button type="button">Read reviews</button>';
         band.querySelector('button').addEventListener('click', function () {
             var tab = Array.prototype.filter.call(document.querySelectorAll('.nex2-nav-btn'), function (b) { return b.querySelector('.fa-star'); })[0];
             if (tab) { tab.click(); window.scrollTo(0, 0); }
@@ -40693,8 +40706,73 @@ window.NexMarketingStudio = (function () {
         before.parentNode.insertBefore(band, before);
         watchNumber($('npScore'));
         watchNumber($('npCount'));
+        watchNumber($('npOrdersNum'));
+        watchNumber($('npOrdersPage'));
     }
-    var bandStarsDone = false;
+
+    /* ---- Real number of paid orders, from Supabase. Stays hidden if it cannot be loaded. ---- */
+    var ordersAt = 0, ordersNow = 0;
+    function loadOrders() {
+        if (Date.now() - ordersAt < 60000) return;
+        ordersAt = Date.now();
+        fetch('https://sgmyphflffpeqjmivfwq.supabase.co/rest/v1/rpc/nex4up_s12_public_paid_order_count', {
+            method: 'POST',
+            headers: { apikey: 'sb_publishable_IF7E5B5fefHYa2lIKpazoA_E0hEnfQ_', 'Content-Type': 'application/json' },
+            body: '{}'
+        }).then(function (r) { return r.ok ? r.json() : 0; }).then(function (n) {
+            if (typeof n !== 'number' || !(n > 0) || n === ordersNow) return;
+            ordersNow = n;
+            var text = n.toLocaleString('en-MY'), word = n === 1 ? 'paid order' : 'paid orders';
+            if ($('npOrders')) { $('npOrders').hidden = false; $('npOrdersNum').textContent = text; $('npOrdersWord').textContent = word; }
+            if ($('npOrdersPage')) { $('npOrdersPage').hidden = false; $('npOrdersPage').textContent = text + ' ' + word; }
+        }).catch(function () { ordersAt = 0; });
+    }
+
+    /* ---- Play everything again after changing tab ---- */
+    function replay() {
+        if (!moving() || document.querySelector('[class*="-overlay"].open')) return;
+        done = Object.create(null);
+        batch = 0;
+        numbers.forEach(function (el) {
+            if (!(el._npValue > 0)) return;
+            var text = realText(el);
+            if (onScreen(el)) { el._npWait = false; seenNumbers.unobserve(el); grow(el, text, 0); return; }
+            el._npRun = (el._npRun || 0) + 1;
+            if (el.textContent !== text) { el._npOwn = text; el.textContent = text; }
+            el._npWait = true;
+            seenNumbers.unobserve(el);
+            seenNumbers.observe(el);
+        });
+        document.querySelectorAll(CARDS).forEach(function (el) {
+            el._npCard = true;
+            if (onScreen(el, 30)) { slideIn(el); return; }
+            seenCards.unobserve(el);
+            seenCards.observe(el);
+        });
+        if ($('npReviews')) watchStars();
+    }
+    function watchReturns() {
+        var last = 'store', setNav = window._setNex2ActiveNav;
+        if (typeof setNav === 'function') window._setNex2ActiveNav = function (tab) {
+            var out = setNav.apply(this, arguments);
+            if (tab !== last) { last = tab; requestAnimationFrame(replay); loadOrders(); }
+            return out;
+        };
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { replay(); loadOrders(); }
+        });
+    }
+    var bandStarsDone = false, starWatch = null;
+    function watchStars() {
+        if (!canMove) return;
+        if (starWatch) starWatch.disconnect();
+        starWatch = new IntersectionObserver(function (l, o) {
+            if (!l[0].isIntersecting) return;
+            o.disconnect();
+            if (moving()) $('npStarFill').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1100, delay: 150, easing: EASE, fill: 'backwards' });
+        }, { threshold: 0.5 });
+        starWatch.observe($('npReviews'));
+    }
     function fillBand() {
         var band = $('npReviews'), avg = $('nex2RevAvgScore'), cnt = $('nex2RevTotalCount'), home = $('nex2HomeRankStrip');
         if (!band || !avg || !cnt) return;
@@ -40710,11 +40788,7 @@ window.NexMarketingStudio = (function () {
         $('npStarFill').style.width = Math.max(0, Math.min(100, scoreText / 5 * 100)) + '%';
         if (!bandStarsDone && canMove) {
             bandStarsDone = true;
-            new IntersectionObserver(function (l, o) {
-                if (!l[0].isIntersecting) return;
-                o.disconnect();
-                if (moving()) $('npStarFill').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 1100, delay: 150, easing: EASE, fill: 'backwards' });
-            }, { threshold: 0.5 }).observe(band);
+            watchStars();
         }
     }
 
@@ -40742,6 +40816,8 @@ window.NexMarketingStudio = (function () {
         ['totalCategories', 'totalGenresCount', 'totalGames', 'nex2RevAvgScore', 'nex2RevTotalCount', 'avgRating'].forEach(function (id) { watchNumber($(id)); });
         document.querySelectorAll(CARDS).forEach(takeCard);
         fillBand();
+        loadOrders();
+        watchReturns();
         new MutationObserver(function (list) {
             var check = false;
             list.forEach(function (m) {
